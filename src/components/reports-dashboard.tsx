@@ -7,8 +7,10 @@ import {
   CircleDollarSign,
   CircleX,
   Clock3,
+  Eye,
   FileSpreadsheet,
   RefreshCw,
+  Users,
   Wallet,
   X,
 } from "lucide-react";
@@ -44,6 +46,15 @@ function formatCurrency(value: number) {
 
 function formatCount(value: number) {
   return Math.round(value).toLocaleString("pt-BR");
+}
+
+type SiteVisitorCounts = {
+  today: number;
+  month: number;
+};
+
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
 function AnimatedReportValue({
@@ -525,6 +536,9 @@ export function ReportsDashboard() {
     message: string;
   } | null>(null);
   const [exportError, setExportError] = useState("");
+  const [siteVisitorCounts, setSiteVisitorCounts] =
+    useState<SiteVisitorCounts | null>(null);
+  const [siteVisitorError, setSiteVisitorError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [detailCategory, setDetailCategory] =
     useState<ReportDetailCategory | null>(null);
@@ -641,6 +655,66 @@ export function ReportsDashboard() {
       isCurrent = false;
     };
   }, [rangeFrom, rangeTo, refreshKey, settledYearFrom, settledYearTo]);
+
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+
+    const updateSiteVisitorCounts = async () => {
+      if (!active || inFlight || document.visibilityState !== "visible") return;
+      inFlight = true;
+      try {
+        const response = await fetch("/api/public/site-visits", {
+          cache: "no-store",
+        });
+        const result = (await response.json()) as {
+          today?: unknown;
+          month?: unknown;
+          error?: string;
+        };
+        if (!response.ok)
+          throw new Error(
+            result.error ?? "Não foi possível carregar os visitantes do site.",
+          );
+        if (
+          !isNonNegativeInteger(result.today) ||
+          !isNonNegativeInteger(result.month)
+        ) {
+          throw new Error("A resposta dos visitantes do site é inválida.");
+        }
+        if (active) {
+          setSiteVisitorCounts({ today: result.today, month: result.month });
+          setSiteVisitorError("");
+        }
+      } catch (visitorError) {
+        if (active) {
+          setSiteVisitorError(
+            visitorError instanceof Error
+              ? visitorError.message
+              : "Não foi possível carregar os visitantes do site.",
+          );
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible")
+        void updateSiteVisitorCounts();
+    };
+
+    void updateSiteVisitorCounts();
+    const interval = window.setInterval(() => {
+      void updateSiteVisitorCounts();
+    }, 60_000);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
 
   function handleExportReport() {
     if (!summary || !entries) return;
@@ -1106,6 +1180,43 @@ export function ReportsDashboard() {
               color="var(--report-paid)"
             />
           </section>
+
+          <section
+            className="site-visitor-stats"
+            aria-label="Visitantes do site do cliente"
+          >
+            <article className="site-visitor-card">
+              <span className="site-visitor-icon">
+                <Eye size={18} aria-hidden="true" />
+              </span>
+              <span className="site-visitor-content">
+                <span>Visitantes únicos hoje</span>
+                <strong>
+                  {siteVisitorCounts?.today.toLocaleString("pt-BR") ?? "—"}
+                </strong>
+              </span>
+            </article>
+            <article className="site-visitor-card">
+              <span className="site-visitor-icon">
+                <Users size={18} aria-hidden="true" />
+              </span>
+              <span className="site-visitor-content">
+                <span>Visitantes únicos no mês</span>
+                <strong>
+                  {siteVisitorCounts?.month.toLocaleString("pt-BR") ?? "—"}
+                </strong>
+              </span>
+            </article>
+          </section>
+          <p className="site-visitor-note">
+            Contagem anônima por navegador; no total mensal, cada navegador é
+            contado uma vez no mês.
+          </p>
+          {siteVisitorError && (
+            <p className="site-visitor-error" role="alert">
+              {siteVisitorError}
+            </p>
+          )}
 
           <section
             className="report-quick-summary"

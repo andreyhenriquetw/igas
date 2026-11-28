@@ -225,8 +225,10 @@ export function PublicBooking() {
     .replaceAll("/", "-");
   const heroBackgroundRef = useRef<HTMLDivElement>(null);
   const heroVideoRef = useRef<HTMLVideoElement>(null);
+  const hasTrackedClientVisit = useRef(false);
   const [modes, setModes] = useState<Mode[]>([]);
   const [modeId, setModeId] = useState("");
+  const [isOvernightAutoSelected, setIsOvernightAutoSelected] = useState(false);
   const [date, setDate] = useState("");
   const [durationDays, setDurationDays] = useState("");
   const [calendarStartMonth] = useState(`${today.slice(0, 7)}-01`);
@@ -260,6 +262,27 @@ export function PublicBooking() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = "dark";
+  }, []);
+
+  useEffect(() => {
+    if (hasTrackedClientVisit.current) return;
+    hasTrackedClientVisit.current = true;
+
+    void fetch("/api/public/site-visits", {
+      method: "POST",
+      cache: "no-store",
+      keepalive: true,
+    })
+      .then(async (response) => {
+        if (response.ok) return;
+        const result = await response.json();
+        throw new Error(
+          result.error ?? "Não foi possível registrar a visita ao site.",
+        );
+      })
+      .catch((trackingError: unknown) => {
+        console.error("Falha ao registrar visita ao site do cliente:", trackingError);
+      });
   }, []);
 
   useEffect(() => {
@@ -654,6 +677,20 @@ export function PublicBooking() {
   }
 
   function selectCalendarDate(day: string) {
+    if (date && day === date) {
+      clearStaySelection();
+      return;
+    }
+
+    if (selectedMode?.code === "OVERNIGHT" && date && durationDays) {
+      const selectedEnd = addDays(date, Number(durationDays));
+      if (day > date && day < selectedEnd) {
+        setDurationDays(String(getCalendarDayDifference(date, day)));
+        setError("");
+        return;
+      }
+    }
+
     if (selectedMode?.code === "OVERNIGHT") {
       const nights = date ? getInclusiveNightCount(date, day) : 1;
       if (
@@ -688,6 +725,7 @@ export function PublicBooking() {
         isDateAvailableForMode(date, overnightMode, occupied, nights)
       ) {
         setModeId(overnightMode.id);
+        setIsOvernightAutoSelected(true);
         setDurationDays(String(nights));
         setError("");
         return;
@@ -702,12 +740,18 @@ export function PublicBooking() {
   function clearStaySelection() {
     setDate("");
     setDurationDays("");
+    if (isOvernightAutoSelected) {
+      const dayUseMode = modes.find((mode) => mode.code === "DAY_USE");
+      if (dayUseMode) setModeId(dayUseMode.id);
+    }
+    setIsOvernightAutoSelected(false);
     setError("");
   }
 
   function selectMode(nextModeId: string) {
     const nextMode = modes.find((mode) => mode.id === nextModeId);
     setModeId(nextModeId);
+    setIsOvernightAutoSelected(false);
     setDurationDays(nextMode?.code === "OVERNIGHT" && date ? "1" : "");
     setError("");
   }
@@ -752,6 +796,7 @@ export function PublicBooking() {
     setSuccessOpen(false);
     setBookingOpen(false);
     setModeId(modes[0]?.id ?? "");
+    setIsOvernightAutoSelected(false);
     setDate("");
     setDurationDays("");
     setGuestName("");
@@ -951,11 +996,11 @@ export function PublicBooking() {
                   <p role="status">
                     {selectedMode.code === "OVERNIGHT"
                       ? date && durationDays
-                        ? `${durationDays} ${Number(durationDays) === 1 ? "noite selecionada" : "noites selecionadas"} · saída em ${formatDateKey(addDays(date, Number(durationDays)))} até ${OVERNIGHT_CHECKOUT_TIME}.`
+                        ? `${durationDays} ${Number(durationDays) === 1 ? "noite selecionada" : "noites selecionadas"} · saída em ${formatDateKey(addDays(date, Number(durationDays)))} até ${OVERNIGHT_CHECKOUT_TIME}. Clique na entrada para limpar ou em uma noite marcada para encurtar o período.`
                         : `Selecione de 1 a ${OVERNIGHT_MAX_NIGHTS} datas consecutivas no calendário; cada data corresponde a uma noite.`
                       : date
-                        ? `${formatDateKey(date)} selecionado para Day Use. Marque mais datas consecutivas para ativar Pernoite automaticamente.`
-                        : `Escolha uma data para Day Use ou marque datas consecutivas: a partir de 2 dias, Pernoite e o preço são selecionados automaticamente.`}
+                        ? `${formatDateKey(date)} selecionado para Day Use. Clique novamente para desmarcar ou selecione mais datas consecutivas para ativar Pernoite automaticamente.`
+                        : `Escolha uma data para Day Use ou marque datas consecutivas: a partir de 2 dias, Pernoite e o preço são selecionados automaticamente. Clique novamente na data para desmarcar.`}
                   </p>
                   {date && (
                     <button
@@ -1076,7 +1121,9 @@ export function PublicBooking() {
                   const dayLabel = isSelectedCheckoutDay
                     ? status
                     : isSelectedStayDay && day !== date
-                      ? `${selectedMode?.code === "OVERNIGHT" ? `Noite ${selectedStayOrdinal} incluída` : `Dia ${selectedStayOrdinal} do período selecionado`}; ${status.toLocaleLowerCase("pt-BR")}`
+                      ? `${selectedMode?.code === "OVERNIGHT" ? `Noite ${selectedStayOrdinal} incluída` : `Dia ${selectedStayOrdinal} do período selecionado`}. Clique para remover esta data e as seguintes do período.`
+                      : isSelectedStayDay
+                        ? "Entrada selecionada. Clique para limpar o período."
                       : status;
                   return (
                     <button
@@ -1163,14 +1210,14 @@ export function PublicBooking() {
                   <div className="client-overnight-example" role="note">
                     <strong>Exemplo de pernoite</strong>
                     <span>
-                      Cada noite corresponde a uma data dormida. Exemplo:{" "}
-                      {exampleNights} {exampleNights === 1 ? "noite" : "noites"}{" "}
-                      a partir de {formatShortDateKey(exampleStartDate)} incluem
-                      as noites de{" "}
+                      Cada pernoite equivale a uma data dormida. Segue o modelo
+                      conforme as datas selecionadas:{" "}
+                      {exampleNights}{" "}
+                      {exampleNights === 1 ? "pernoite" : "pernoites"} em{" "}
                       {Array.from({ length: exampleNights }, (_, index) =>
                         formatShortDateKey(addDays(exampleStartDate, index)),
                       ).join(", ")}
-                      , com saída em{" "}
+                      ; saída em{" "}
                       {formatShortDateKey(
                         addDays(exampleStartDate, exampleNights),
                       )}{" "}
@@ -1449,7 +1496,13 @@ export function PublicBooking() {
                 sizes="(max-width: 768px) calc(100vw - 32px), 560px"
               />
               <div>
-                <h3>{mode.name}</h3>
+                <h3>
+                  {mode.code === "DAY_USE"
+                    ? "DAY USE — Aproveite o dia no ÍGAS"
+                    : mode.code === "OVERNIGHT"
+                      ? "DAY USE + PERNOITE"
+                      : mode.name}
+                </h3>
                 <p>
                   <strong>
                     {mode.code === "OVERNIGHT"
@@ -1457,6 +1510,23 @@ export function PublicBooking() {
                       : modePrice(mode)}
                   </strong>
                 </p>
+                {mode.code === "DAY_USE" && (
+                  <p className="client-mode-description">
+                    O Day Use permite aproveitar nosso espaço privativo durante
+                    o período contratado, das {mode.defaultStart} às{" "}
+                    {endTimeForMode(mode)}, na data reservada. A reserva é
+                    válida somente para o dia escolhido e não inclui pernoite.
+                  </p>
+                )}
+                {mode.code === "OVERNIGHT" && (
+                  <p className="client-mode-description">
+                    Uma experiência para aproveitar o ÍGAS com mais tempo,
+                    conforto e tranquilidade. O pacote Day Use + Pernoite
+                    permite aproveitar o espaço a partir das {mode.defaultStart}{" "}
+                    da data de entrada, permanecer durante a estadia e sair até
+                    às {OVERNIGHT_CHECKOUT_TIME} do dia seguinte à última noite.
+                  </p>
+                )}
                 <div className="client-tags">
                   <span>À partir das {mode.defaultStart}</span>
                   <span>
@@ -1482,6 +1552,53 @@ export function PublicBooking() {
             </article>
           ))}
         </div>
+        {modes.some((mode) => mode.code === "OVERNIGHT") && (
+          <aside
+            className="client-reservation-information"
+            aria-label="Informações sobre reservas e capacidade"
+          >
+            <header>
+              <span>Planeje sua visita</span>
+              <h3>Informações importantes</h3>
+            </header>
+            <div className="client-reservation-information-grid">
+              <section>
+                <h4>Como garantir sua reserva?</h4>
+                <p>
+                  As reservas devem ser realizadas com antecedência mínima de 48
+                  horas.
+                </p>
+                <p>
+                  Para confirmar a data, é necessário o pagamento de 50% do
+                  valor total. Os 50% restantes são pagos no check-in.
+                </p>
+                <p>
+                  A reserva será confirmada após a identificação do pagamento
+                  do sinal e a confirmação da disponibilidade da data.
+                </p>
+              </section>
+              <section>
+                <h4>Capacidade do espaço</h4>
+                <strong>Reúna quem você ama.</strong>
+                <p>
+                  O ÍGAS foi pensado para receber grupos em momentos especiais,
+                  com espaço, conforto e privacidade.
+                </p>
+                <ul>
+                  <li>
+                    <strong>Day Use:</strong> capacidade de até 30 pessoas.
+                  </li>
+                  <li>
+                    <strong>Day Use + Pernoite:</strong> capacidade conforme
+                    acomodação e organização do grupo, respeitando o limite
+                    estabelecido para a modalidade contratada.
+                  </li>
+                </ul>
+                <p>Consulte previamente as condições para sua reserva.</p>
+              </section>
+            </div>
+          </aside>
+        )}
       </section>
 
       <section className="client-section client-amenities">

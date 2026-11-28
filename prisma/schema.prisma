@@ -98,3 +98,11 @@ model ContractAcceptance {
 
   @@index([entryId, contractRevision, createdAt])
 }
+
+model ClientSiteVisitorDay {
+  visitorHash String   @db.VarChar(64)
+  visitedOn   DateTime @db.Date
+
+  @@id([visitorHash, visitedOn])
+  @@index([visitedOn])
+}
