@@ -3,7 +3,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ChevronLeft, ChevronRight, CircleAlert, X } from "lucide-react";
 import Image from "next/image";
-import { changeKey, monthBounds } from "@/lib/calendar-dates";
+import {
+  changeKey,
+  changeMonthKey,
+  getCalendarDayDifference,
+  getInclusiveNightCount,
+  monthBounds,
+} from "@/lib/calendar-dates";
 import { uppercaseName } from "@/lib/name";
 import {
   getOvernightDurationMinutes,
@@ -23,6 +29,7 @@ type Mode = {
 };
 
 const NO_OCCUPIED_PERIODS: Array<{ startsAt: string; endsAt: string }> = [];
+const PUBLIC_CALENDAR_MONTHS_AHEAD = 3;
 const WHATSAPP_CONTACTS = [
   { name: "Denis", phone: "5593991606969", displayPhone: "(93) 99160-6969" },
   { name: "Junior", phone: "5593991293000", displayPhone: "(93) 99129-3000" },
@@ -222,7 +229,8 @@ export function PublicBooking() {
   const [modeId, setModeId] = useState("");
   const [date, setDate] = useState("");
   const [durationDays, setDurationDays] = useState("");
-  const [calendarMonth, setCalendarMonth] = useState(`${today.slice(0, 7)}-01`);
+  const [calendarStartMonth] = useState(`${today.slice(0, 7)}-01`);
+  const [calendarMonth, setCalendarMonth] = useState(calendarStartMonth);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
@@ -389,17 +397,26 @@ export function PublicBooking() {
   }, []);
 
   const calendarBounds = monthBounds(calendarMonth);
+  const lastAvailableMonth = changeMonthKey(
+    calendarStartMonth,
+    PUBLIC_CALENDAR_MONTHS_AHEAD,
+  );
   const calendarEnd = changeKey(
     calendarBounds.gridStart,
     calendarBounds.gridDays,
   );
-  const availabilityPeriod = `${calendarBounds.gridStart}:${calendarEnd}`;
+  const availabilityEnd = changeKey(calendarEnd, OVERNIGHT_MAX_NIGHTS);
+  const availabilityStart = changeKey(
+    calendarBounds.gridStart,
+    -OVERNIGHT_MAX_NIGHTS,
+  );
+  const availabilityPeriod = `${availabilityStart}:${availabilityEnd}`;
 
   useEffect(() => {
     let active = true;
     const query = new URLSearchParams({
-      from: calendarBounds.gridStart,
-      to: calendarEnd,
+      from: availabilityStart,
+      to: availabilityEnd,
     });
     void fetch(`/api/public/bookings?${query}`, { cache: "no-store" })
       .then(async (response) => {
@@ -437,7 +454,7 @@ export function PublicBooking() {
     return () => {
       active = false;
     };
-  }, [availabilityPeriod, calendarBounds.gridStart, calendarEnd]);
+  }, [availabilityPeriod, availabilityEnd, availabilityStart]);
 
   const calendarDays = Array.from(
     { length: calendarBounds.gridDays },
@@ -460,6 +477,10 @@ export function PublicBooking() {
     () => modes.find((mode) => mode.id === modeId),
     [modes, modeId],
   );
+  const overnightMode = useMemo(
+    () => modes.find((mode) => mode.code === "OVERNIGHT"),
+    [modes],
+  );
   const exampleStartDate = date || today;
   const exampleNights = durationDays ? Number(durationDays) : 3;
   const overnightTotal = durationDays
@@ -467,6 +488,15 @@ export function PublicBooking() {
     : null;
   const overnightDeposit =
     overnightTotal === null ? null : money.format(overnightTotal / 2);
+  const stayNightsSummary =
+    selectedMode?.code === "OVERNIGHT" && durationDays
+      ? `${durationDays} ${Number(durationDays) === 1 ? "noite" : "noites"} — ${money.format(getOvernightPrice(Number(durationDays)))}`
+      : `Marque de 1 a ${OVERNIGHT_MAX_NIGHTS} datas consecutivas no calendário`;
+  const selectedDateSummary = date
+    ? selectedMode?.code === "OVERNIGHT" && durationDays
+      ? `Entrada ${formatDateKey(date)} · saída ${formatDateKey(addDays(date, Number(durationDays)))}`
+      : formatDateKey(date)
+    : "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -581,9 +611,15 @@ export function PublicBooking() {
     if (
       !date ||
       !selectedMode ||
+      (selectedMode.code === "OVERNIGHT" && !durationDays) ||
       availabilityLoading ||
       availabilityError ||
-      !isDateAvailableForMode(date, selectedMode, occupied)
+      !isDateAvailableForMode(
+        date,
+        selectedMode,
+        occupied,
+        selectedMode.code === "OVERNIGHT" ? Number(durationDays) : 1,
+      )
     ) {
       document
         .getElementById("reserva")
@@ -594,10 +630,86 @@ export function PublicBooking() {
   }
 
   function navigateCalendar(months: number) {
-    const [year, month] = calendarMonth.slice(0, 7).split("-").map(Number);
-    const nextMonth = new Date(Date.UTC(year, month - 1 + months, 1, 12));
-    setCalendarMonth(nextMonth.toISOString().slice(0, 10));
+    const nextMonthKey = changeMonthKey(calendarMonth, months);
+    if (
+      nextMonthKey < calendarStartMonth ||
+      nextMonthKey > lastAvailableMonth
+    ) {
+      return;
+    }
+    const nextBounds = monthBounds(nextMonthKey);
+    const nextAvailabilityStart = changeKey(
+      nextBounds.gridStart,
+      -OVERNIGHT_MAX_NIGHTS,
+    );
+    const nextAvailabilityEnd = changeKey(
+      changeKey(nextBounds.gridStart, nextBounds.gridDays),
+      OVERNIGHT_MAX_NIGHTS,
+    );
+    const keepCheckIn = Boolean(
+      date && date >= nextAvailabilityStart && date < nextAvailabilityEnd,
+    );
+    setCalendarMonth(nextMonthKey);
+    if (!keepCheckIn) clearStaySelection();
+  }
+
+  function selectCalendarDate(day: string) {
+    if (selectedMode?.code === "OVERNIGHT") {
+      const nights = date ? getInclusiveNightCount(date, day) : 1;
+      if (
+        date &&
+        day >= date &&
+        nights >= 1 &&
+        nights <= OVERNIGHT_MAX_NIGHTS &&
+        overnightMode &&
+        isDateAvailableForMode(date, overnightMode, occupied, nights)
+      ) {
+        setDurationDays(String(nights));
+        setError("");
+        return;
+      }
+
+      setDate(day);
+      setDurationDays("1");
+      setError("");
+      return;
+    }
+
+    if (
+      selectedMode?.code === "DAY_USE" &&
+      date &&
+      day > date &&
+      overnightMode
+    ) {
+      const nights = getInclusiveNightCount(date, day);
+      if (
+        nights >= 2 &&
+        nights <= OVERNIGHT_MAX_NIGHTS &&
+        isDateAvailableForMode(date, overnightMode, occupied, nights)
+      ) {
+        setModeId(overnightMode.id);
+        setDurationDays(String(nights));
+        setError("");
+        return;
+      }
+    }
+
+    setDate(day);
+    setDurationDays("");
+    setError("");
+  }
+
+  function clearStaySelection() {
     setDate("");
+    setDurationDays("");
+    setError("");
+  }
+
+  function selectMode(nextModeId: string) {
+    const nextMode = modes.find((mode) => mode.id === nextModeId);
+    setModeId(nextModeId);
+    setDurationDays(nextMode?.code === "OVERNIGHT" && date ? "1" : "");
+    setError("");
   }
 
   function submitReview(event: FormEvent<HTMLFormElement>) {
@@ -674,6 +786,7 @@ export function PublicBooking() {
       setBookingOpen(false);
       setError("");
       setDate("");
+      setDurationDays("");
       document
         .getElementById("reserva")
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -819,6 +932,7 @@ export function PublicBooking() {
                   type="button"
                   onClick={() => navigateCalendar(-1)}
                   aria-label="Mês anterior"
+                  disabled={calendarMonth <= calendarStartMonth}
                 >
                   ‹
                 </button>
@@ -827,10 +941,33 @@ export function PublicBooking() {
                   type="button"
                   onClick={() => navigateCalendar(1)}
                   aria-label="Próximo mês"
+                  disabled={calendarMonth >= lastAvailableMonth}
                 >
                   ›
                 </button>
               </div>
+              {selectedMode && (
+                <div className="client-calendar-guidance">
+                  <p role="status">
+                    {selectedMode.code === "OVERNIGHT"
+                      ? date && durationDays
+                        ? `${durationDays} ${Number(durationDays) === 1 ? "noite selecionada" : "noites selecionadas"} · saída em ${formatDateKey(addDays(date, Number(durationDays)))} até ${OVERNIGHT_CHECKOUT_TIME}.`
+                        : `Selecione de 1 a ${OVERNIGHT_MAX_NIGHTS} datas consecutivas no calendário; cada data corresponde a uma noite.`
+                      : date
+                        ? `${formatDateKey(date)} selecionado para Day Use. Marque mais datas consecutivas para ativar Pernoite automaticamente.`
+                        : `Escolha uma data para Day Use ou marque datas consecutivas: a partir de 2 dias, Pernoite e o preço são selecionados automaticamente.`}
+                  </p>
+                  {date && (
+                    <button
+                      className="client-calendar-reset"
+                      type="button"
+                      onClick={clearStaySelection}
+                    >
+                      Alterar período
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="client-calendar-weekdays" aria-hidden="true">
                 {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(
                   (weekday) => (
@@ -846,6 +983,12 @@ export function PublicBooking() {
                     selectedMode?.code === "OVERNIGHT" && durationDays
                       ? Number(durationDays)
                       : 1;
+                  const selectingStay = Boolean(
+                    date && selectedMode && overnightMode,
+                  );
+                  const selectedNightCount = date
+                    ? getInclusiveNightCount(date, day)
+                    : 0;
                   const isSelectedCheckoutDay = Boolean(
                     date &&
                     selectedMode?.code === "OVERNIGHT" &&
@@ -855,12 +998,12 @@ export function PublicBooking() {
                   const isSelectedStayDay = Boolean(
                     date &&
                     day >= date &&
-                    day <=
+                    day <
                       addDays(
                         date,
                         selectedMode?.code === "OVERNIGHT" && durationDays
                           ? selectedStayDays
-                          : selectedStayDays - 1,
+                          : 1,
                       ),
                   );
                   const available = Boolean(
@@ -869,21 +1012,41 @@ export function PublicBooking() {
                     !availabilityError &&
                     isDateAvailableForMode(day, selectedMode, occupied, 1),
                   );
-                  const availableForStart = available && !isSelectedCheckoutDay;
+                  const availableForStart = available;
+                  const availableForStayDate = Boolean(
+                    selectingStay &&
+                    date &&
+                    day >= date &&
+                    selectedNightCount >=
+                      (selectedMode?.code === "OVERNIGHT" ? 1 : 2) &&
+                    selectedNightCount <= OVERNIGHT_MAX_NIGHTS &&
+                    overnightMode &&
+                    !availabilityLoading &&
+                    !availabilityError &&
+                    isDateAvailableForMode(
+                      date,
+                      overnightMode,
+                      occupied,
+                      selectedNightCount,
+                    ),
+                  );
+                  const isLaterStayDate = Boolean(date && day > date);
+                  const availableForSelection = isLaterStayDate
+                    ? availableForStayDate
+                    : availableForStart || availableForStayDate;
                   const dayClasses = [
                     "client-calendar-day",
                     !inMonth && "outside-month",
                     day === today && "today",
                     day === date && "selected",
                     isSelectedStayDay && day !== date && "selected-stay",
-                    isSelectedCheckoutDay && "unavailable",
-                    isSelectedCheckoutDay && "checkout-unavailable",
+                    isSelectedCheckoutDay && "checkout-candidate",
                     past && "past",
                     inMonth &&
                     !past &&
                     !availabilityLoading &&
                     !availabilityError
-                      ? availableForStart
+                      ? availableForSelection
                         ? "available"
                         : "unavailable"
                       : "",
@@ -891,27 +1054,29 @@ export function PublicBooking() {
                     .filter(Boolean)
                     .join(" ");
                   const status = isSelectedCheckoutDay
-                    ? `Data de check-out até ${OVERNIGHT_CHECKOUT_TIME}; indisponível para novo agendamento`
+                    ? availableForStayDate
+                      ? `Saída atual; selecione para incluir a noite ${selectedNightCount}`
+                      : `Saída atual até ${OVERNIGHT_CHECKOUT_TIME}`
                     : past
                       ? "Data passada"
                       : availabilityLoading
                         ? "Consultando disponibilidade"
                         : availabilityError
                           ? "Disponibilidade indisponível"
-                          : availableForStart
-                            ? "Disponível"
-                            : "Indisponível";
+                          : date && day > date
+                            ? availableForStayDate
+                              ? `${selectedNightCount} ${selectedNightCount === 1 ? "noite selecionada" : "noites selecionadas"}`
+                              : "Indisponível para esse período"
+                            : availableForStart
+                              ? "Disponível"
+                              : "Indisponível";
                   const selectedStayOrdinal = date
-                    ? Math.floor(
-                        (new Date(`${day}T12:00:00.000Z`).getTime() -
-                          new Date(`${date}T12:00:00.000Z`).getTime()) /
-                          86_400_000,
-                      ) + 1
+                    ? getCalendarDayDifference(date, day) + 1
                     : 0;
                   const dayLabel = isSelectedCheckoutDay
                     ? status
                     : isSelectedStayDay && day !== date
-                      ? `${selectedMode?.code === "OVERNIGHT" ? `Noite ${selectedStayOrdinal} incluída` : `Dia ${selectedStayOrdinal} do período selecionado`}; ${status.toLocaleLowerCase("pt-BR")} como data de início`
+                      ? `${selectedMode?.code === "OVERNIGHT" ? `Noite ${selectedStayOrdinal} incluída` : `Dia ${selectedStayOrdinal} do período selecionado`}; ${status.toLocaleLowerCase("pt-BR")}`
                       : status;
                   return (
                     <button
@@ -923,11 +1088,11 @@ export function PublicBooking() {
                         past ||
                         availabilityLoading ||
                         Boolean(availabilityError) ||
-                        !availableForStart
+                        !availableForSelection
                       }
                       aria-label={`${day.slice(-2)}: ${dayLabel}`}
-                      aria-pressed={day === date}
-                      onClick={() => setDate(day)}
+                      aria-pressed={isSelectedStayDay}
+                      onClick={() => selectCalendarDate(day)}
                       style={
                         day === date
                           ? {
@@ -980,11 +1145,7 @@ export function PublicBooking() {
                 Modalidade
                 <select
                   value={modeId}
-                  onChange={(event) => {
-                    setModeId(event.target.value);
-                    setDurationDays("");
-                    setError("");
-                  }}
+                  onChange={(event) => selectMode(event.target.value)}
                 >
                   {modes.map((mode) => (
                     <option value={mode.id} key={mode.id}>
@@ -995,25 +1156,10 @@ export function PublicBooking() {
               </label>
               {selectedMode?.code === "OVERNIGHT" && (
                 <>
-                  <label>
-                    Quantas noites deseja ficar
-                    <select
-                      value={durationDays}
-                      onChange={(event) => setDurationDays(event.target.value)}
-                      required
-                    >
-                      <option value="">Selecione a quantidade de noites</option>
-                      {Array.from(
-                        { length: OVERNIGHT_MAX_NIGHTS },
-                        (_, index) => index + 1,
-                      ).map((days) => (
-                        <option key={days} value={days}>
-                          {days} {days === 1 ? "noite" : "noites"} —{" "}
-                          {money.format(getOvernightPrice(days))}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <div className="client-date-selection">
+                    <span>Noites da estadia</span>
+                    <strong>{stayNightsSummary}</strong>
+                  </div>
                   <div className="client-overnight-example" role="note">
                     <strong>Exemplo de pernoite</strong>
                     <span>
@@ -1037,7 +1183,7 @@ export function PublicBooking() {
                 <span>Valor da modalidade</span>
                 <strong>
                   {selectedMode?.code === "OVERNIGHT" && !durationDays
-                    ? "Selecione quantas noites deseja ficar"
+                    ? "Selecione as datas no calendário"
                     : selectedMode
                       ? modePrice(
                           selectedMode,
@@ -1053,7 +1199,7 @@ export function PublicBooking() {
                 <input
                   value={
                     selectedMode?.code === "OVERNIGHT" && !durationDays
-                      ? "Selecione quantas noites deseja ficar"
+                      ? "Selecione as datas no calendário"
                       : selectedMode
                         ? scheduleLabel(
                             selectedMode,
@@ -1069,9 +1215,13 @@ export function PublicBooking() {
                 />
               </label>
               <div className="client-date-selection">
-                <span>Data escolhida</span>
+                <span>
+                  {selectedMode?.code === "OVERNIGHT"
+                    ? "Período escolhido"
+                    : "Data escolhida"}
+                </span>
                 <strong>
-                  {date ? formatDateKey(date) : "Selecione uma data disponível"}
+                  {selectedDateSummary || "Selecione uma data disponível"}
                 </strong>
               </div>
               <button
@@ -1320,7 +1470,7 @@ export function PublicBooking() {
                 <button
                   type="button"
                   onClick={() => {
-                    setModeId(mode.id);
+                    selectMode(mode.id);
                     document
                       .getElementById("reserva")
                       ?.scrollIntoView({ behavior: "smooth" });
@@ -1524,7 +1674,7 @@ export function PublicBooking() {
             <p>
               {selectedMode?.name} —{" "}
               {selectedMode?.code === "OVERNIGHT" && !durationDays
-                ? "Selecione quantas noites deseja ficar"
+                ? "Selecione as datas no calendário"
                 : selectedMode
                   ? modePrice(
                       selectedMode,
@@ -1535,7 +1685,7 @@ export function PublicBooking() {
                   : ""}
               {" — "}
               {selectedMode?.code === "OVERNIGHT" && !durationDays
-                ? "Selecione quantas noites deseja ficar"
+                ? "Selecione as datas no calendário"
                 : selectedMode
                   ? scheduleLabel(
                       selectedMode,
@@ -1586,11 +1736,7 @@ export function PublicBooking() {
                   Modalidade
                   <select
                     value={modeId}
-                    onChange={(event) => {
-                      setModeId(event.target.value);
-                      setDurationDays("");
-                      setError("");
-                    }}
+                    onChange={(event) => selectMode(event.target.value)}
                     required
                   >
                     {modes.map((mode) => (
@@ -1603,25 +1749,10 @@ export function PublicBooking() {
               </div>
               {selectedMode?.code === "OVERNIGHT" && (
                 <>
-                  <label>
-                    Quantas noites deseja ficar
-                    <select
-                      value={durationDays}
-                      onChange={(event) => setDurationDays(event.target.value)}
-                      required
-                    >
-                      <option value="">Selecione a quantidade de noites</option>
-                      {Array.from(
-                        { length: OVERNIGHT_MAX_NIGHTS },
-                        (_, index) => index + 1,
-                      ).map((days) => (
-                        <option key={days} value={days}>
-                          {days} {days === 1 ? "noite" : "noites"} —{" "}
-                          {money.format(getOvernightPrice(days))}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <div className="client-date-selection">
+                    <span>Noites da estadia</span>
+                    <strong>{stayNightsSummary}</strong>
+                  </div>
                   <p className="client-deposit-note">
                     {overnightTotal !== null && overnightDeposit ? (
                       <>
@@ -1653,11 +1784,14 @@ export function PublicBooking() {
                 </>
               )}
               <div className="client-date-selection">
-                <span>Data escolhida</span>
+                <span>
+                  {selectedMode?.code === "OVERNIGHT"
+                    ? "Período escolhido"
+                    : "Data escolhida"}
+                </span>
                 <strong>
-                  {date
-                    ? formatDateKey(date)
-                    : "Selecione uma data no calendário"}
+                  {selectedDateSummary ||
+                    "Selecione uma data no calendário"}
                 </strong>
               </div>
               {conflict && date && selectedMode && (

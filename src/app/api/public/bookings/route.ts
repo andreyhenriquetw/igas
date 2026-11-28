@@ -67,7 +67,7 @@ export async function GET(request: Request) {
       !Number.isFinite(startsAt.getTime())
       || !Number.isFinite(endsAt.getTime())
       || startsAt >= endsAt
-      || endsAt.getTime() - startsAt.getTime() > 45 * 86_400_000
+      || endsAt.getTime() - startsAt.getTime() > 60 * 86_400_000
     ) {
       return NextResponse.json({ error: "Informe um período de consulta válido." }, { status: 400 });
     }
