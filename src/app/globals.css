@@ -444,12 +444,6 @@
   border: 1px solid rgba(255, 255, 255, 0.38);
   color: #fff;
 }
-.client-hero-actions .client-install-button {
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  background: rgba(14, 27, 42, 0.46);
-  color: #fff;
-  cursor: pointer;
-}
 .client-hero-stats {
   position: absolute;
   z-index: 2;
