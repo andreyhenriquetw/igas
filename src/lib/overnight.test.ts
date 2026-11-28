@@ -14,7 +14,7 @@ test("calculates checkout duration from the configured check-in time", () => {
 test("returns the configured price for each available overnight stay", () => {
   assert.deepEqual(
     Array.from({ length: OVERNIGHT_MAX_NIGHTS }, (_, index) => getOvernightPrice(index + 1)),
-    [1500, 1200, 3900, 5100, 6300],
+    [1500, 2700, 3900, 5100, 6300],
   );
   assert.throws(() => getOvernightPrice(6), RangeError);
 });

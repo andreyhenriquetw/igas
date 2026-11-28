@@ -1,7 +1,7 @@
 export const OVERNIGHT_CHECKOUT_TIME = "20:00";
 export const OVERNIGHT_MAX_NIGHTS = 5;
 
-const overnightPrices = [1500, 1200, 3900, 5100, 6300] as const;
+const overnightPrices = [1500, 2700, 3900, 5100, 6300] as const;
 
 export function getOvernightPrice(nights: number) {
   if (!Number.isInteger(nights) || nights < 1 || nights > OVERNIGHT_MAX_NIGHTS) {
