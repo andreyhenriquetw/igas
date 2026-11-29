@@ -547,8 +547,8 @@
 .client-calendar-guidance p {
   margin: 0;
   color: var(--client-text);
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
 }
 .client-calendar-reset {
   flex: 0 0 auto;
@@ -764,12 +764,12 @@
   border-radius: 8px;
   background: rgba(196, 150, 58, 0.08);
   color: var(--client-text);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.5;
 }
 .client-overnight-example strong {
   color: var(--client-gold);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
