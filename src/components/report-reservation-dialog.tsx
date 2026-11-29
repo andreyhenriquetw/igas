@@ -11,7 +11,9 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { BookingWhatsAppDialog } from "@/components/booking-whatsapp-dialog";
 import { ReservationDetailsDialog } from "@/components/calendar/reservation-details-dialog";
+import type { BookingWhatsAppAction } from "@/lib/booking-status-message";
 import {
   buildContractText,
   downloadAcceptedContractPdf,
@@ -59,6 +61,7 @@ export function ReportReservationDialog({ entryId, onClose, onSaved }: Props) {
   const [editingContract, setEditingContract] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [whatsAppNotice, setWhatsAppNotice] = useState<BookingWhatsAppAction | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -123,7 +126,10 @@ export function ReportReservationDialog({ entryId, onClose, onSaved }: Props) {
     }
   }
 
-  async function updateStatus(status: "CANCELLED" | "CONFIRMED") {
+  async function updateStatus(
+    status: "CANCELLED" | "CONFIRMED",
+    action: BookingWhatsAppAction | null,
+  ) {
     if (!entry) return;
     setSaving(true);
     setError("");
@@ -139,6 +145,7 @@ export function ReportReservationDialog({ entryId, onClose, onSaved }: Props) {
       if (!result.entry) throw new Error("A resposta da reserva está incompleta.");
       applyUpdatedEntry(result.entry);
       setMessage(status === "CANCELLED" ? "Reserva cancelada." : "Reserva confirmada.");
+      if (action) setWhatsAppNotice(action);
     } catch (updateError: unknown) {
       setError(updateError instanceof Error ? updateError.message : "Não foi possível atualizar a reserva.");
     } finally {
@@ -426,6 +433,16 @@ export function ReportReservationDialog({ entryId, onClose, onSaved }: Props) {
     );
   }
 
+  if (whatsAppNotice) {
+    return (
+      <BookingWhatsAppDialog
+        entry={entry}
+        action={whatsAppNotice}
+        onClose={() => setWhatsAppNotice(null)}
+      />
+    );
+  }
+
   return (
     <div className="modal-backdrop report-reservation-backdrop" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
@@ -467,16 +484,21 @@ export function ReportReservationDialog({ entryId, onClose, onSaved }: Props) {
               type="button"
               disabled={saving}
               onClick={() => {
-                if (window.confirm(entry.kind === "BLOCK" ? "Liberar este horário?" : "Cancelar esta reserva?")) {
-                  void updateStatus("CANCELLED");
-                }
+                void updateStatus(
+                  "CANCELLED",
+                  entry.kind === "BLOCK"
+                    ? null
+                    : entry.status === "PENDING"
+                      ? "refuse"
+                      : "cancel",
+                );
               }}
             >
               {entry.kind === "BLOCK" ? "Liberar horário" : "Cancelar reserva"}
             </button>
           )}
           {entry.kind === "BOOKING" && entry.status === "PENDING" && (
-            <button className="button button-primary" type="button" disabled={saving} onClick={() => void updateStatus("CONFIRMED")}>
+            <button className="button button-primary" type="button" disabled={saving} onClick={() => void updateStatus("CONFIRMED", "confirm")}>
               <CheckCircle2 size={16} /> Confirmar reserva
             </button>
           )}

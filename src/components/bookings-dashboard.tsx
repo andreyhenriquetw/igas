@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { CalendarCheck2, Check, CircleX, Copy, Eye, RefreshCw } from "lucide-react";
+import { BookingWhatsAppDialog } from "@/components/booking-whatsapp-dialog";
 import { ReservationDetailsDialog } from "@/components/calendar/reservation-details-dialog";
 import { notifyPendingBookingsChanged } from "@/components/pending-booking-badge";
+import type { BookingWhatsAppAction } from "@/lib/booking-status-message";
 import {
   formatLocalDateKey,
   formatLocalDateTime,
@@ -26,23 +28,36 @@ export function BookingsDashboard({ initialEntries }: Props) {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [whatsAppNotice, setWhatsAppNotice] = useState<{
+    entry: CalendarEntryDto;
+    action: BookingWhatsAppAction;
+  } | null>(null);
 
-  async function updateStatus(entryId: string, status: "CONFIRMED" | "CANCELLED") {
-    setLoadingId(entryId);
+  async function updateStatus(
+    entry: CalendarEntryDto,
+    status: "CONFIRMED" | "CANCELLED",
+    action: BookingWhatsAppAction,
+  ) {
+    setLoadingId(entry.id);
     setError("");
     setMessage("");
     try {
-      const response = await fetch(`/api/entries/${entryId}`, {
+      const response = await fetch(`/api/entries/${entry.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      const result = await response.json();
+      const result = (await response.json()) as {
+        entry?: CalendarEntryDto;
+        error?: string;
+      };
       if (!response.ok) throw new Error(result.error ?? "Não foi possível atualizar.");
-      setEntries((current) => current.filter((entry) => entry.id !== entryId));
-      setSelectedEntry((current) => current?.id === entryId ? null : current);
+      if (!result.entry) throw new Error("A resposta da reserva está incompleta.");
+      setEntries((current) => current.filter((item) => item.id !== entry.id));
+      setSelectedEntry((current) => current?.id === entry.id ? null : current);
       notifyPendingBookingsChanged(-1);
-      setMessage(status === "CONFIRMED" ? "Agendamento confirmado." : "Solicitação cancelada.");
+      setMessage(status === "CONFIRMED" ? "Agendamento confirmado." : "Solicitação recusada.");
+      setWhatsAppNotice({ entry: result.entry, action });
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Não foi possível atualizar.");
     } finally {
@@ -149,7 +164,7 @@ export function BookingsDashboard({ initialEntries }: Props) {
                   className="button button-primary"
                   type="button"
                   disabled={loadingId !== null}
-                  onClick={() => void updateStatus(entry.id, "CONFIRMED")}
+                  onClick={() => void updateStatus(entry, "CONFIRMED", "confirm")}
                 >
                   <Check size={16} /> Confirmar
                 </button>
@@ -157,7 +172,7 @@ export function BookingsDashboard({ initialEntries }: Props) {
                   className="button button-secondary"
                   type="button"
                   disabled={loadingId !== null}
-                  onClick={() => void updateStatus(entry.id, "CANCELLED")}
+                  onClick={() => void updateStatus(entry, "CANCELLED", "refuse")}
                 >
                   <CircleX size={16} /> Recusar
                 </button>
@@ -180,7 +195,7 @@ export function BookingsDashboard({ initialEntries }: Props) {
                 className="button button-primary"
                 type="button"
                 disabled={loadingId !== null}
-                onClick={() => void updateStatus(selectedEntry.id, "CONFIRMED")}
+                onClick={() => void updateStatus(selectedEntry, "CONFIRMED", "confirm")}
               >
                 <Check size={16} /> Confirmar reserva
               </button>
@@ -188,13 +203,20 @@ export function BookingsDashboard({ initialEntries }: Props) {
                 className="button button-secondary"
                 type="button"
                 disabled={loadingId !== null}
-                onClick={() => void updateStatus(selectedEntry.id, "CANCELLED")}
+                onClick={() => void updateStatus(selectedEntry, "CANCELLED", "refuse")}
               >
                 <CircleX size={16} /> Cancelar solicitação
               </button>
             </div>
           </ReservationDetailsDialog>
         </div>
+      )}
+      {whatsAppNotice && (
+        <BookingWhatsAppDialog
+          entry={whatsAppNotice.entry}
+          action={whatsAppNotice.action}
+          onClose={() => setWhatsAppNotice(null)}
+        />
       )}
     </main>
   );

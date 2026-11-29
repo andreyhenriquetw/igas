@@ -5475,6 +5475,60 @@ a {
 .report-reservation-backdrop {
   z-index: 70;
 }
+.booking-whatsapp-backdrop {
+  z-index: 90;
+}
+.booking-whatsapp-dialog {
+  width: min(100%, 520px);
+}
+.booking-whatsapp-description {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.booking-whatsapp-preview {
+  max-height: min(42vh, 360px);
+  overflow: auto;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--paper) 86%, var(--ink));
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.booking-whatsapp-dialog .modal-actions {
+  margin-top: 16px;
+}
+.booking-whatsapp-send {
+  border-color: #25d366;
+  background: #25d366;
+  color: #fff;
+  text-decoration: none;
+}
+.booking-whatsapp-send:hover:not(:disabled) {
+  border-color: #1da851;
+  background: #1da851;
+  color: #fff;
+}
+.booking-whatsapp-send:disabled {
+  border-color: #25d366;
+  background: #25d366;
+  color: #fff;
+  opacity: 0.55;
+}
+.booking-whatsapp-footnote {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: right;
+}
 .report-payment-form {
   margin-top: 18px;
 }
