@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { startTransition, useState, ViewTransition, type FormEvent } from "react";
 import { CheckCircle2, Trash2, UserPlus, UsersRound } from "lucide-react";
 import type { TeamMemberDto } from "@/types/calendar";
 
@@ -32,7 +32,9 @@ export function TeamSettings({ initialUsers }: { initialUsers: TeamMemberDto[] }
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Não foi possível criar o acesso.");
-      setUsers((current) => [...current, result.user as TeamMemberDto]);
+      startTransition(() => {
+        setUsers((current) => [...current, result.user as TeamMemberDto]);
+      });
       setSuccess(`Acesso de ${result.user.name} criado.`);
       formElement.reset();
     } catch (createError) {
@@ -54,7 +56,9 @@ export function TeamSettings({ initialUsers }: { initialUsers: TeamMemberDto[] }
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Não foi possível remover o membro.");
-      setUsers((current) => current.filter((user) => user.id !== member.id));
+      startTransition(() => {
+        setUsers((current) => current.filter((user) => user.id !== member.id));
+      });
       setSuccess(`O acesso de ${member.name} foi removido.`);
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : "Não foi possível remover o membro.");
@@ -68,8 +72,16 @@ export function TeamSettings({ initialUsers }: { initialUsers: TeamMemberDto[] }
       <section className="settings-card">
         <div className="section-title"><UsersRound size={19} /><div><h2>Contas com acesso</h2><p>Uma conta individual para cada pessoa.</p></div></div>
         <div className="team-list">
-          {users.map((user) => (
-            <div className="team-member" key={user.id}>
+          {users.map((user, index) => (
+            <ViewTransition
+              key={user.id}
+              name={`team-member-${user.id}`}
+              enter={`dashboard-item-enter-${Math.min(index, 4)}`}
+              exit="dashboard-item-exit"
+              update="dashboard-item-move"
+              default="none"
+            >
+            <div className="team-member">
               <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
               <span><strong>{user.name}</strong><small>{user.email}</small></span>
               <span className={`role-pill ${user.role === "OWNER" ? "owner" : ""}`}>{user.role === "OWNER" ? "Proprietário" : "Equipe"}</span>
@@ -86,6 +98,7 @@ export function TeamSettings({ initialUsers }: { initialUsers: TeamMemberDto[] }
                 </button>
               )}
             </div>
+            </ViewTransition>
           ))}
         </div>
       </section>

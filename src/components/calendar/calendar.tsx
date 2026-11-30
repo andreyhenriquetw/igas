@@ -31,8 +31,10 @@ import {
   useMemo,
   useRef,
   useState,
+  startTransition,
   type FormEvent,
   type TouchEvent,
+  ViewTransition,
 } from "react";
 import {
   TIME_ZONE,
@@ -270,30 +272,39 @@ export function Calendar({ initialEntries, modes }: Props) {
   }
 
   function navigate(direction: -1 | 1) {
-    if (view === "month") {
-      const nextAnchor = changeMonth(anchor, direction);
-      setAnchor(nextAnchor);
-      setPeriodToMonth(nextAnchor);
-      return;
-    }
+    startTransition(() => {
+      if (view === "month") {
+        const nextAnchor = changeMonth(anchor, direction);
+        setAnchor(nextAnchor);
+        setPeriodToMonth(nextAnchor);
+        return;
+      }
 
-    const weekStart = getWeekStart(anchor);
-    const nextStart = changeKey(weekStart, direction * 7);
-    const nextAnchor = changeKey(nextStart, 2);
-    setAnchor(nextAnchor);
-    setPeriodStart(nextStart);
-    setPeriodEnd(changeKey(nextStart, 6));
+      const weekStart = getWeekStart(anchor);
+      const nextStart = changeKey(weekStart, direction * 7);
+      const nextAnchor = changeKey(nextStart, 2);
+      setAnchor(nextAnchor);
+      setPeriodStart(nextStart);
+      setPeriodEnd(changeKey(nextStart, 6));
+    });
   }
 
   function goToday() {
-    setAnchor(today);
-    if (view === "month") {
-      setPeriodToMonth(today);
-    } else {
-      const start = getWeekStart(today);
-      setPeriodStart(start);
-      setPeriodEnd(changeKey(start, 6));
-    }
+    startTransition(() => {
+      setAnchor(today);
+      if (view === "month") {
+        setPeriodToMonth(today);
+      } else {
+        const start = getWeekStart(today);
+        setPeriodStart(start);
+        setPeriodEnd(changeKey(start, 6));
+      }
+    });
+  }
+
+  function changeView(nextView: ViewMode) {
+    if (nextView === view) return;
+    startTransition(() => setView(nextView));
   }
 
   function handleTouchStart(event: TouchEvent<HTMLElement>) {
@@ -727,6 +738,7 @@ export function Calendar({ initialEntries, modes }: Props) {
     return new Date(entry.startsAt) < localDayBoundaryToUtc(last)
       && new Date(entry.endsAt) > localDayBoundaryToUtc(periodStart);
   });
+  const calendarContentKey = `${view}:${periodStart}:${periodEnd}:${statusFilter}`;
 
   return (
     <main className="app-main">
@@ -738,7 +750,7 @@ export function Calendar({ initialEntries, modes }: Props) {
           <span className="stat-icon"><BedDouble size={18} /></span>
           <span className="stat-content"><span className="stat-label">Reservas ativas</span><strong>{activeBookings.length}</strong></span>
         </div>
-        <Link className="stat-card pending-stat-card pending-stat-card-link" href="/agendamentos" aria-label="Abrir agendamentos pendentes">
+        <Link className="stat-card pending-stat-card pending-stat-card-link" href="/agendamentos" transitionTypes={["dashboard-navigation"]} aria-label="Abrir agendamentos pendentes">
           <span className="pending-stat-notification">
             <PendingBookingBadge onCountChange={setGlobalPendingCount} />
           </span>
@@ -775,7 +787,7 @@ export function Calendar({ initialEntries, modes }: Props) {
                 type="button"
                 role="tab"
                 aria-selected={view === key}
-                onClick={() => setView(key)}
+                onClick={() => changeView(key)}
               >
                 <Icon size={15} /><span>{label}</span>
               </button>
@@ -786,15 +798,15 @@ export function Calendar({ initialEntries, modes }: Props) {
         <div className="filters-row">
           <label className="filter-field">
             <span>De</span>
-            <input aria-label="Início do período" type="date" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} />
+            <input aria-label="Início do período" type="date" value={periodStart} onChange={(event) => startTransition(() => setPeriodStart(event.target.value))} />
           </label>
           <label className="filter-field">
             <span>Até</span>
-            <input aria-label="Fim do período" type="date" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} />
+            <input aria-label="Fim do período" type="date" value={periodEnd} onChange={(event) => startTransition(() => setPeriodEnd(event.target.value))} />
           </label>
           <label className="filter-field status-filter">
             <span>Situação</span>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
+            <select value={statusFilter} onChange={(event) => startTransition(() => setStatusFilter(event.target.value as StatusFilter))}>
               <option value="ALL">Todas</option>
               <option value="CONFIRMED">Confirmadas</option>
               <option value="PENDING">Pendentes</option>
@@ -819,6 +831,14 @@ export function Calendar({ initialEntries, modes }: Props) {
           </div>
         )}
 
+        <ViewTransition
+          key={calendarContentKey}
+          name="calendar-content"
+          share="auto"
+          enter="calendar-view-enter"
+          exit="calendar-view-exit"
+          default="none"
+        >
         {view === "list" ? (
           <div className="entry-list">
             {visibleList.length === 0 ? (
@@ -882,6 +902,7 @@ export function Calendar({ initialEntries, modes }: Props) {
             </div>
           </div>
         )}
+        </ViewTransition>
       </section>
 
       {modal && (

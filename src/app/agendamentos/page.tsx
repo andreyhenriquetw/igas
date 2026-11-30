@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AppHeader } from "@/components/app-header";
 import { BookingsDashboard } from "@/components/bookings-dashboard";
+import { DashboardPageTransition } from "@/components/dashboard-page-transition";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { EntryKind, EntryStatus } from "@/generated/prisma/enums";
 import { getPrisma } from "@/lib/prisma";
@@ -24,7 +25,9 @@ export default async function BookingsPage() {
   return (
     <>
       <AppHeader user={user} current="bookings" />
-      <BookingsDashboard initialEntries={entries.map(serializeEntry)} />
+      <DashboardPageTransition>
+        <BookingsDashboard initialEntries={entries.map(serializeEntry)} />
+      </DashboardPageTransition>
     </>
   );
 }

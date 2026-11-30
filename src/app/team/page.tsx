@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AppHeader } from "@/components/app-header";
+import { DashboardPageTransition } from "@/components/dashboard-page-transition";
 import { TeamSettings } from "@/components/team-settings";
 import { UserRole } from "@/generated/prisma/enums";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
@@ -23,16 +24,18 @@ export default async function TeamPage() {
   return (
     <>
       <AppHeader user={user} current="team" />
-      <main className="app-main settings-main">
-        <section className="page-intro">
-          <div>
-            <p className="eyebrow">ACESSO COMPARTILHADO</p>
-            <h1>Equipe</h1>
-            <p className="muted">Gerencie quem pode consultar e atualizar a agenda.</p>
-          </div>
-        </section>
-        <TeamSettings initialUsers={users} />
-      </main>
+      <DashboardPageTransition>
+        <main className="app-main settings-main">
+          <section className="page-intro">
+            <div>
+              <p className="eyebrow">ACESSO COMPARTILHADO</p>
+              <h1>Equipe</h1>
+              <p className="muted">Gerencie quem pode consultar e atualizar a agenda.</p>
+            </div>
+          </section>
+          <TeamSettings initialUsers={users} />
+        </main>
+      </DashboardPageTransition>
     </>
   );
 }

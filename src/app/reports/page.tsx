@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AppHeader } from "@/components/app-header";
 import { ReportsDashboard } from "@/components/reports-dashboard";
+import { DashboardPageTransition } from "@/components/dashboard-page-transition";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 
 export default async function ReportsPage() {
@@ -12,7 +13,9 @@ export default async function ReportsPage() {
   return (
     <>
       <AppHeader user={user} current="reports" />
-      <ReportsDashboard />
+      <DashboardPageTransition>
+        <ReportsDashboard />
+      </DashboardPageTransition>
     </>
   );
 }

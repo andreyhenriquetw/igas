@@ -10123,3 +10123,751 @@ body {
     white-space: nowrap;
   }
 }
+
+@media (min-width: 681px) {
+  .app-header {
+    height: 68px;
+    gap: 24px;
+    border-bottom-color: color-mix(in srgb, var(--line) 82%, transparent);
+  }
+
+  .app-header::after {
+    display: none;
+  }
+
+  .app-header .brand-mark,
+  :root:not([data-theme="dark"]) .app-header .brand-mark,
+  :root[data-theme="dark"] .app-header .brand-mark,
+  .app-header .brand-mark img,
+  :root:not([data-theme="dark"]) .app-header .brand-mark img,
+  :root[data-theme="dark"] .app-header .brand-mark img {
+    width: 48px;
+    height: 48px;
+  }
+
+  .app-header .desktop-nav {
+    height: 42px;
+    gap: 3px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--canvas);
+  }
+
+  .app-header .desktop-nav .nav-link,
+  :root:not([data-theme="dark"]) .app-header .desktop-nav .nav-link {
+    display: flex;
+    height: 32px;
+    align-items: center;
+    gap: 7px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    text-shadow: none;
+    transition:
+      color 0.16s ease,
+      background-color 0.16s ease,
+      box-shadow 0.16s ease;
+  }
+
+  .app-header .desktop-nav .nav-link:hover,
+  .app-header .desktop-nav .nav-link.active,
+  :root:not([data-theme="dark"]) .app-header .desktop-nav .nav-link:hover,
+  :root:not([data-theme="dark"]) .app-header .desktop-nav .nav-link.active {
+    border: 0;
+    background: var(--ink);
+    box-shadow: 0 2px 8px rgb(26 47 35 / 12%);
+    color: var(--paper);
+  }
+
+  :root[data-theme="dark"] .app-header .desktop-nav .nav-link.active,
+  :root[data-theme="dark"] .app-header .desktop-nav .nav-link:hover {
+    background: #edf7f1;
+    color: #163025;
+  }
+
+  .app-header .desktop-nav .nav-link .lucide {
+    flex: 0 0 auto;
+  }
+
+  .app-header .pending-booking-notification {
+    top: -9px;
+    left: -9px;
+  }
+
+  .app-header .account-area {
+    gap: 8px;
+  }
+
+  .app-header .account-name {
+    max-width: 150px;
+  }
+
+  .app-main {
+    margin-top: 28px;
+  }
+
+  .reports-main {
+    padding-bottom: 44px;
+  }
+
+  .reports-intro {
+    margin-bottom: 14px;
+  }
+
+  .report-toolbar {
+    min-height: 60px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    box-shadow: 0 4px 14px rgb(26 47 35 / 3%);
+  }
+
+  .report-period-tabs {
+    border: 0;
+    background: transparent;
+  }
+
+  .report-period-tab {
+    min-height: 34px;
+  }
+
+  .report-kpis {
+    gap: 12px;
+  }
+
+  .report-kpi {
+    border-radius: 12px;
+    box-shadow: 0 5px 16px rgb(26 47 35 / 3%);
+  }
+
+  .report-kpi:hover {
+    box-shadow: 0 8px 20px rgb(26 47 35 / 7%);
+    transform: translateY(-1px);
+  }
+
+  .report-breakdown {
+    border-radius: 12px;
+  }
+}
+
+@media (min-width: 681px) and (max-width: 1050px) {
+  .app-header {
+    gap: 14px;
+  }
+
+  .app-header .brand-copy,
+  .app-header .account-name {
+    display: none;
+  }
+
+  .app-header .desktop-nav .nav-link {
+    padding-inline: 9px;
+  }
+
+  .app-header .desktop-nav .nav-link span {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 680px) {
+  body:has(.mobile-nav) {
+    grid-template-rows: 70px minmax(0, 1fr) calc(
+        70px + env(safe-area-inset-bottom)
+      );
+  }
+
+  .app-header {
+    height: 70px;
+    padding-inline: 12px;
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(14px);
+  }
+
+  .app-header::after {
+    display: none;
+  }
+
+  .app-header .brand {
+    gap: 7px;
+  }
+
+  .app-header .brand-mark,
+  .app-header .brand-mark img,
+  :root:not([data-theme="dark"]) .app-header .brand-mark,
+  :root:not([data-theme="dark"]) .app-header .brand-mark img,
+  :root[data-theme="dark"] .app-header .brand-mark,
+  :root[data-theme="dark"] .app-header .brand-mark img {
+    width: 46px;
+    height: 46px;
+  }
+
+  .app-header .brand-name,
+  :root:not([data-theme="dark"]) .app-header .brand-name,
+  :root[data-theme="dark"] .app-header .brand-name {
+    font-size: 16px;
+    text-shadow: none;
+  }
+
+  .app-header .brand-name strong,
+  :root:not([data-theme="dark"]) .app-header .brand-name strong,
+  :root[data-theme="dark"] .app-header .brand-name strong {
+    font-size: 19px;
+    text-shadow: none;
+  }
+
+  .app-header .brand-copy small,
+  :root:not([data-theme="dark"]) .app-header .brand-copy small,
+  :root[data-theme="dark"] .app-header .brand-copy small {
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 600;
+    text-shadow: none;
+  }
+
+  .app-header .account-area {
+    gap: 6px;
+  }
+
+  .app-header .theme-toggle,
+  .app-header .sign-out-button {
+    width: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    border-radius: 10px;
+  }
+
+  .mobile-nav {
+    height: calc(70px + env(safe-area-inset-bottom));
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 3px;
+    padding: 5px 8px calc(5px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    backdrop-filter: blur(14px);
+  }
+
+  :root[data-theme="dark"] .mobile-nav {
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+  }
+
+  .mobile-nav-link,
+  :root[data-theme="dark"] .mobile-nav-link {
+    min-width: 0;
+    min-height: 52px;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px 2px;
+    border-radius: 12px;
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 650;
+    transition:
+      color 0.16s ease,
+      background-color 0.16s ease;
+  }
+
+  .mobile-nav-link svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .mobile-nav-link.active,
+  :root[data-theme="dark"] .mobile-nav-link.active {
+    background: color-mix(in srgb, var(--green) 12%, var(--paper));
+    color: var(--green-dark);
+  }
+
+  :root[data-theme="dark"] .mobile-nav-link.active {
+    color: #a7dbb7;
+  }
+
+  .mobile-nav-link.active::after {
+    display: none;
+  }
+
+  .app-main {
+    width: calc(100% - 28px);
+    padding-top: 14px;
+    padding-bottom: 20px;
+  }
+
+  .report-toolbar {
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgb(26 47 35 / 3%);
+  }
+
+  .report-kpis {
+    gap: 9px;
+  }
+
+  .report-kpi {
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgb(26 47 35 / 3%);
+  }
+
+  .report-kpi:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes theme-reveal {
+    from {
+      clip-path: circle(
+        0 at var(--theme-transition-x, 50vw) var(--theme-transition-y, 50vh)
+      );
+    }
+    to {
+      clip-path: circle(
+        150vmax at var(--theme-transition-x, 50vw) var(--theme-transition-y, 50vh)
+      );
+    }
+  }
+
+  :root:has(body .mobile-nav)::view-transition-old(root) {
+    animation: none;
+  }
+
+  :root:has(body .mobile-nav)::view-transition-new(root) {
+    z-index: 1;
+    animation: theme-reveal 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes dashboard-page-leave {
+    to {
+      filter: blur(2px);
+      opacity: 0;
+      transform: translateY(-5px);
+    }
+  }
+
+  @keyframes dashboard-page-enter {
+    from {
+      filter: blur(2px);
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      filter: blur(0);
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes dashboard-calendar-leave {
+    to {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  @keyframes dashboard-calendar-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes dashboard-item-leave {
+    to {
+      opacity: 0;
+      transform: translateX(10px) scale(0.985);
+    }
+  }
+
+  @keyframes dashboard-item-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes dashboard-feedback-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  ::view-transition-group(dashboard-header) {
+    z-index: 100;
+    animation: none;
+  }
+
+  ::view-transition-old(dashboard-header),
+  ::view-transition-new(dashboard-header) {
+    animation: none;
+  }
+
+  ::view-transition-old(dashboard-header) {
+    display: none;
+  }
+
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  ::view-transition-old(.dashboard-content-exit) {
+    animation: dashboard-page-leave 110ms ease-in both;
+  }
+
+  ::view-transition-new(.dashboard-content-enter) {
+    animation: dashboard-page-enter 150ms ease-out both;
+  }
+
+  ::view-transition-old(.calendar-view-exit) {
+    animation: dashboard-calendar-leave 120ms ease-in both;
+  }
+
+  ::view-transition-new(.calendar-view-enter) {
+    animation: dashboard-calendar-enter 220ms ease-out 60ms both;
+  }
+
+  ::view-transition-old(.dashboard-item-exit) {
+    animation: dashboard-item-leave 150ms ease-in both;
+  }
+
+  ::view-transition-new(.dashboard-item-enter-0) {
+    animation: dashboard-item-enter 210ms ease-out 140ms both;
+  }
+
+  ::view-transition-new(.dashboard-item-enter-1) {
+    animation: dashboard-item-enter 210ms ease-out 200ms both;
+  }
+
+  ::view-transition-new(.dashboard-item-enter-2) {
+    animation: dashboard-item-enter 210ms ease-out 260ms both;
+  }
+
+  ::view-transition-new(.dashboard-item-enter-3) {
+    animation: dashboard-item-enter 210ms ease-out 320ms both;
+  }
+
+  ::view-transition-new(.dashboard-item-enter-4) {
+    animation: dashboard-item-enter 210ms ease-out 380ms both;
+  }
+
+  ::view-transition-group(.dashboard-item-move) {
+    animation-duration: 220ms;
+  }
+
+  body:has(.mobile-nav) .modal-backdrop {
+    animation: dashboard-modal-backdrop-in 150ms ease-out both;
+  }
+
+  body:has(.mobile-nav) .modal-card {
+    animation: dashboard-modal-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  body:has(.mobile-nav) .form-success,
+  body:has(.mobile-nav) .form-error,
+  body:has(.mobile-nav) .success-message,
+  body:has(.mobile-nav) .toast,
+  body:has(.mobile-nav) .sync-warning {
+    animation: dashboard-feedback-enter 180ms ease-out both;
+  }
+
+  @keyframes dashboard-modal-backdrop-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes dashboard-modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  body:has(.mobile-nav) .app-main button:not(:disabled):active {
+    transform: scale(0.985);
+  }
+
+  body:has(.mobile-nav) .app-main > .page-intro,
+  body:has(.mobile-nav) .app-main > .report-toolbar,
+  body:has(.mobile-nav) .app-main > .report-period-note,
+  body:has(.mobile-nav) .app-main > .report-error,
+  body:has(.mobile-nav) .app-main > .site-visitor-note,
+  body:has(.mobile-nav) .app-main > .report-footnote {
+    animation: dashboard-item-enter 280ms ease-out both;
+  }
+
+  body:has(.mobile-nav) .app-main > .page-intro {
+    animation-delay: 140ms;
+  }
+
+  body:has(.mobile-nav) .app-main > .report-toolbar {
+    animation-delay: 180ms;
+  }
+
+  body:has(.mobile-nav) .app-main > .report-period-note {
+    animation-delay: 230ms;
+  }
+
+  body:has(.mobile-nav) .app-main > .report-error {
+    animation-delay: 260ms;
+  }
+
+  body:has(.mobile-nav) .app-main > .site-visitor-note {
+    animation-delay: 460ms;
+  }
+
+  body:has(.mobile-nav) .app-main > .report-footnote {
+    animation-delay: 520ms;
+  }
+
+  body:has(.mobile-nav) .stats-row > *,
+  body:has(.mobile-nav) .report-kpis > *,
+  body:has(.mobile-nav) .report-chart-grid > *,
+  body:has(.mobile-nav) .site-visitor-stats > *,
+  body:has(.mobile-nav) .report-quick-summary > * {
+    animation: dashboard-item-enter 240ms ease-out both;
+  }
+
+  body:has(.mobile-nav) .stats-row > :nth-child(1),
+  body:has(.mobile-nav) .report-kpis > :nth-child(1),
+  body:has(.mobile-nav) .site-visitor-stats > :nth-child(1),
+  body:has(.mobile-nav) .report-quick-summary > :nth-child(1) {
+    animation-delay: 180ms;
+  }
+
+  body:has(.mobile-nav) .stats-row > :nth-child(2),
+  body:has(.mobile-nav) .report-kpis > :nth-child(2),
+  body:has(.mobile-nav) .site-visitor-stats > :nth-child(2),
+  body:has(.mobile-nav) .report-quick-summary > :nth-child(2) {
+    animation-delay: 240ms;
+  }
+
+  body:has(.mobile-nav) .stats-row > :nth-child(3),
+  body:has(.mobile-nav) .report-kpis > :nth-child(3),
+  body:has(.mobile-nav) .report-quick-summary > :nth-child(3) {
+    animation-delay: 300ms;
+  }
+
+  body:has(.mobile-nav) .report-kpis > :nth-child(4),
+  body:has(.mobile-nav) .report-quick-summary > :nth-child(4) {
+    animation-delay: 360ms;
+  }
+
+  body:has(.mobile-nav) .report-chart-grid > *,
+  body:has(.mobile-nav) .report-breakdown .report-section-heading {
+    animation: dashboard-item-enter 240ms ease-out both;
+  }
+
+  body:has(.mobile-nav) .report-chart-grid > :nth-child(1) {
+    animation-delay: 420ms;
+  }
+
+  body:has(.mobile-nav) .report-chart-grid > :nth-child(2) {
+    animation-delay: 480ms;
+  }
+
+  body:has(.mobile-nav) .report-chart-grid > :nth-child(3) {
+    animation-delay: 540ms;
+  }
+
+  body:has(.mobile-nav) .site-visitor-stats > :nth-child(1) {
+    animation-delay: 660ms;
+  }
+
+  body:has(.mobile-nav) .site-visitor-stats > :nth-child(2) {
+    animation-delay: 720ms;
+  }
+
+  body:has(.mobile-nav) .report-quick-summary > :nth-child(1) {
+    animation-delay: 780ms;
+  }
+
+  body:has(.mobile-nav) .report-quick-summary > :nth-child(2) {
+    animation-delay: 840ms;
+  }
+
+  body:has(.mobile-nav) .report-quick-summary > :nth-child(3) {
+    animation-delay: 900ms;
+  }
+
+  body:has(.mobile-nav) .report-quick-summary > :nth-child(4) {
+    animation-delay: 960ms;
+  }
+
+  body:has(.mobile-nav) .report-breakdown .report-section-heading {
+    animation-delay: 1040ms;
+  }
+
+  body:has(.mobile-nav) .report-table tbody > tr {
+    animation-delay: 1080ms;
+  }
+
+  body:has(.mobile-nav) .report-table tbody > tr:nth-child(n + 2) {
+    animation-delay: 1120ms;
+  }
+
+  body:has(.mobile-nav) .calendar-panel > *:not(.calendar-grid):not(.entry-list) {
+    animation: dashboard-item-enter 250ms ease-out both;
+  }
+
+  body:has(.mobile-nav) .calendar-panel > .calendar-toolbar {
+    animation-delay: 220ms;
+  }
+
+  body:has(.mobile-nav) .calendar-panel > .filters-row {
+    animation-delay: 270ms;
+  }
+
+  body:has(.mobile-nav) .calendar-panel > .calendar-legend {
+    animation-delay: 320ms;
+  }
+
+  body:has(.mobile-nav) .calendar-panel > .calendar-month-heading {
+    animation-delay: 360ms;
+  }
+
+  body:has(.mobile-nav) .calendar-grid:not(.is-swiping) .days-grid > .day-cell,
+  body:has(.mobile-nav) .entry-list > .list-entry,
+  body:has(.mobile-nav) .report-table tbody > tr,
+  body:has(.mobile-nav) .report-detail-list > li,
+  body:has(.mobile-nav) .empty-state,
+  body:has(.mobile-nav) .empty-bookings {
+    animation: dashboard-item-enter 220ms ease-out both;
+  }
+
+  body:has(.mobile-nav) .calendar-grid:not(.is-swiping) .days-grid > .day-cell:nth-child(-n + 7) {
+    animation-delay: 420ms;
+  }
+
+  body:has(.mobile-nav) .calendar-grid:not(.is-swiping) .days-grid > .day-cell:nth-child(n + 8):nth-child(-n + 14) {
+    animation-delay: 460ms;
+  }
+
+  body:has(.mobile-nav) .calendar-grid:not(.is-swiping) .days-grid > .day-cell:nth-child(n + 15):nth-child(-n + 21) {
+    animation-delay: 500ms;
+  }
+
+  body:has(.mobile-nav) .calendar-grid:not(.is-swiping) .days-grid > .day-cell:nth-child(n + 22):nth-child(-n + 28) {
+    animation-delay: 540ms;
+  }
+
+  body:has(.mobile-nav) .calendar-grid:not(.is-swiping) .days-grid > .day-cell:nth-child(n + 29):nth-child(-n + 35) {
+    animation-delay: 580ms;
+  }
+
+  body:has(.mobile-nav) .booking-card,
+  body:has(.mobile-nav) .team-list > * {
+    animation: dashboard-item-enter 240ms ease-out both;
+  }
+
+  body:has(.mobile-nav) .booking-card:nth-child(1),
+  body:has(.mobile-nav) .team-list > :nth-child(1) {
+    animation-delay: 200ms;
+  }
+
+  body:has(.mobile-nav) .booking-card:nth-child(2),
+  body:has(.mobile-nav) .team-list > :nth-child(2) {
+    animation-delay: 260ms;
+  }
+
+  body:has(.mobile-nav) .booking-card:nth-child(3),
+  body:has(.mobile-nav) .team-list > :nth-child(3) {
+    animation-delay: 320ms;
+  }
+
+  body:has(.mobile-nav) .booking-card:nth-child(n + 4),
+  body:has(.mobile-nav) .team-list > :nth-child(n + 4) {
+    animation-delay: 380ms;
+  }
+
+  body:has(.mobile-nav) .entry-list > :nth-child(1),
+  body:has(.mobile-nav) .report-table tbody > :nth-child(1),
+  body:has(.mobile-nav) .report-detail-list > :nth-child(1) {
+    animation-delay: 180ms;
+  }
+
+  body:has(.mobile-nav) .entry-list > :nth-child(2),
+  body:has(.mobile-nav) .report-table tbody > :nth-child(2),
+  body:has(.mobile-nav) .report-detail-list > :nth-child(2) {
+    animation-delay: 220ms;
+  }
+
+  body:has(.mobile-nav) .entry-list > :nth-child(3),
+  body:has(.mobile-nav) .report-table tbody > :nth-child(3),
+  body:has(.mobile-nav) .report-detail-list > :nth-child(3) {
+    animation-delay: 260ms;
+  }
+
+  body:has(.mobile-nav) .entry-list > :nth-child(n + 4),
+  body:has(.mobile-nav) .report-table tbody > :nth-child(n + 4),
+  body:has(.mobile-nav) .report-detail-list > :nth-child(n + 4) {
+    animation-delay: 300ms;
+  }
+
+  body:has(.mobile-nav) .mode-cards > *,
+  body:has(.mobile-nav) .team-layout > * {
+    animation: dashboard-item-enter 240ms ease-out both;
+  }
+
+  body:has(.mobile-nav) .modal-form > .field,
+  body:has(.mobile-nav) .modal-form > .field-row,
+  body:has(.mobile-nav) .detail-actions > * {
+    animation: dashboard-item-enter 200ms ease-out both;
+  }
+
+  body:has(.mobile-nav) .modal-form > :nth-child(1),
+  body:has(.mobile-nav) .detail-actions > :nth-child(1) {
+    animation-delay: 100ms;
+  }
+
+  body:has(.mobile-nav) .modal-form > :nth-child(2),
+  body:has(.mobile-nav) .detail-actions > :nth-child(2) {
+    animation-delay: 140ms;
+  }
+
+  body:has(.mobile-nav) .modal-form > :nth-child(3),
+  body:has(.mobile-nav) .detail-actions > :nth-child(3) {
+    animation-delay: 180ms;
+  }
+
+  body:has(.mobile-nav) .mode-cards > :nth-child(1),
+  body:has(.mobile-nav) .team-layout > :nth-child(1) {
+    animation-delay: 200ms;
+  }
+
+  body:has(.mobile-nav) .mode-cards > :nth-child(2),
+  body:has(.mobile-nav) .team-layout > :nth-child(2) {
+    animation-delay: 260ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

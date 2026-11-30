@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState, ViewTransition } from "react";
 import { CalendarCheck2, Check, CircleX, Copy, Eye, RefreshCw } from "lucide-react";
 import { BookingWhatsAppDialog } from "@/components/booking-whatsapp-dialog";
 import { ReservationDetailsDialog } from "@/components/calendar/reservation-details-dialog";
@@ -53,8 +53,10 @@ export function BookingsDashboard({ initialEntries }: Props) {
       };
       if (!response.ok) throw new Error(result.error ?? "Não foi possível atualizar.");
       if (!result.entry) throw new Error("A resposta da reserva está incompleta.");
-      setEntries((current) => current.filter((item) => item.id !== entry.id));
-      setSelectedEntry((current) => current?.id === entry.id ? null : current);
+      startTransition(() => {
+        setEntries((current) => current.filter((item) => item.id !== entry.id));
+        setSelectedEntry((current) => current?.id === entry.id ? null : current);
+      });
       notifyPendingBookingsChanged(-1);
       setMessage(status === "CONFIRMED" ? "Agendamento confirmado." : "Solicitação recusada.");
       setWhatsAppNotice({ entry: result.entry, action });
@@ -71,7 +73,9 @@ export function BookingsDashboard({ initialEntries }: Props) {
       const response = await fetch("/api/entries?kind=BOOKING&status=PENDING", { cache: "no-store" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
-      setEntries((result.entries as CalendarEntryDto[]).filter((entry) => entry.kind === "BOOKING" && entry.status === "PENDING"));
+      startTransition(() => {
+        setEntries((result.entries as CalendarEntryDto[]).filter((entry) => entry.kind === "BOOKING" && entry.status === "PENDING"));
+      });
     } catch (refreshError) {
       setError(refreshError instanceof Error ? refreshError.message : "Não foi possível atualizar.");
     }
@@ -112,8 +116,16 @@ export function BookingsDashboard({ initialEntries }: Props) {
         </section>
       ) : (
         <div className="bookings-list">
-          {entries.map((entry) => (
-            <article className="booking-card" key={entry.id}>
+          {entries.map((entry, index) => (
+            <ViewTransition
+              key={entry.id}
+              name={`booking-${entry.id}`}
+              enter={`dashboard-item-enter-${Math.min(index, 4)}`}
+              exit="dashboard-item-exit"
+              update="dashboard-item-move"
+              default="none"
+            >
+            <article className="booking-card">
               <div className="booking-card-heading">
                 <div>
                   <p className="eyebrow">{entry.mode?.name ?? "Reserva"}</p>
@@ -178,6 +190,7 @@ export function BookingsDashboard({ initialEntries }: Props) {
                 </button>
               </div>
             </article>
+            </ViewTransition>
           ))}
         </div>
       )}

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { formatInTimeZone } from "date-fns-tz";
 import { AppHeader } from "@/components/app-header";
 import { Calendar } from "@/components/calendar/calendar";
+import { DashboardPageTransition } from "@/components/dashboard-page-transition";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { findEntriesForPeriod } from "@/lib/entries";
 import { getPrisma } from "@/lib/prisma";
@@ -32,7 +33,9 @@ export default async function HomePage() {
   return (
     <>
       <AppHeader user={user} current="calendar" />
-      <Calendar initialEntries={entries} modes={modes} />
+      <DashboardPageTransition>
+        <Calendar initialEntries={entries} modes={modes} />
+      </DashboardPageTransition>
     </>
   );
 }
