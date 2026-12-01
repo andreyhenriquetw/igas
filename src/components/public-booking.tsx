@@ -1075,7 +1075,7 @@ export function PublicBooking() {
                         onClick={scrollToReservationRequest}
                         aria-controls="client-reservation-request"
                       >
-                        Confirmar reserva
+                        Confirmar Data
                       </button>
                       <button
                         className="client-calendar-reset"
