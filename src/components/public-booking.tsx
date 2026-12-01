@@ -265,6 +265,44 @@ export function PublicBooking() {
   }, []);
 
   useEffect(() => {
+    const motionRoot = document.querySelector<HTMLElement>(".client-site");
+    if (
+      !motionRoot ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      !("IntersectionObserver" in window)
+    ) {
+      return;
+    }
+
+    const targets = motionRoot.querySelectorAll<HTMLElement>(
+      ".client-booking-content, .client-section-heading, .client-gallery-grid, .client-beach-grid, .client-mode-grid, .client-reservation-information, .client-amenity-grid, .client-testimonials, .client-review form, .client-footer",
+    );
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting || !(entry.target instanceof HTMLElement))
+            return;
+          entry.target.dataset.motionState = "visible";
+          observer.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -32px 0px" },
+    );
+
+    targets.forEach((target) => {
+      target.dataset.motionState = "pending";
+      observer.observe(target);
+    });
+    motionRoot.dataset.motionReady = "true";
+
+    return () => {
+      observer.disconnect();
+      delete motionRoot.dataset.motionReady;
+      targets.forEach((target) => delete target.dataset.motionState);
+    };
+  }, []);
+
+  useEffect(() => {
     if (hasTrackedClientVisit.current) return;
     hasTrackedClientVisit.current = true;
 
@@ -855,6 +893,12 @@ export function PublicBooking() {
               alt=""
             />
             <img className="client-logo-light" src="/igaspreto.png" alt="" />
+            <span className="client-brand-copy">
+              <strong>
+                Balneário <em>Ígas</em>
+              </strong>
+              <small>Seu lazer, nossa prioridade</small>
+            </span>
           </a>
           <div className="client-nav-links">
             <a href="#inicio">Início</a>
