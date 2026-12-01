@@ -225,6 +225,7 @@ export function PublicBooking() {
     .replaceAll("/", "-");
   const heroBackgroundRef = useRef<HTMLDivElement>(null);
   const heroVideoRef = useRef<HTMLVideoElement>(null);
+  const reservationRequestButtonRef = useRef<HTMLButtonElement>(null);
   const hasTrackedClientVisit = useRef(false);
   const [modes, setModes] = useState<Mode[]>([]);
   const [modeId, setModeId] = useState("");
@@ -666,6 +667,26 @@ export function PublicBooking() {
     document.documentElement.dataset.theme = next;
   }
 
+  function scrollToReservationRequest() {
+    const button = reservationRequestButtonRef.current;
+    if (!button) return;
+
+    const buttonTop = button.getBoundingClientRect().top + window.scrollY;
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const bottomGap = Math.min(56, viewportHeight * 0.1);
+    const targetOffset = Math.max(
+      0,
+      viewportHeight - button.offsetHeight - bottomGap,
+    );
+
+    window.scrollTo({
+      top: Math.max(0, buttonTop - targetOffset),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }
+
   function openBooking() {
     setError("");
     setSuccess("");
@@ -1047,13 +1068,23 @@ export function PublicBooking() {
                         : `Escolha uma data para Day Use ou marque datas consecutivas: a partir de 2 dias, Pernoite e o preço são selecionados automaticamente. Clique novamente na data para desmarcar.`}
                   </p>
                   {date && (
-                    <button
-                      className="client-calendar-reset"
-                      type="button"
-                      onClick={clearStaySelection}
-                    >
-                      Alterar período
-                    </button>
+                    <div className="client-calendar-actions">
+                      <button
+                        className="client-calendar-confirm"
+                        type="button"
+                        onClick={scrollToReservationRequest}
+                        aria-controls="client-reservation-request"
+                      >
+                        Confirmar reserva
+                      </button>
+                      <button
+                        className="client-calendar-reset"
+                        type="button"
+                        onClick={clearStaySelection}
+                      >
+                        Limpar Data
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
@@ -1316,6 +1347,8 @@ export function PublicBooking() {
                 </strong>
               </div>
               <button
+                id="client-reservation-request"
+                ref={reservationRequestButtonRef}
                 type="button"
                 onClick={openBooking}
                 disabled={
