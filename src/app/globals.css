@@ -1018,6 +1018,10 @@
   font-family: "Playfair Display", Georgia, serif;
   font-size: clamp(30px, 4vw, 46px);
 }
+.client-review .client-section-heading h2,
+.client-modes .client-section-heading h2 {
+  font-size: clamp(24px, 3.2vw, 38px);
+}
 .client-section-heading h2 em {
   color: var(--client-gold);
 }
