@@ -1525,68 +1525,6 @@
     transform: translateX(-50%);
   }
 }
-.client-review form {
-  max-width: 660px;
-  margin: 34px auto 0;
-  padding: 28px;
-  border: 1px solid var(--client-border);
-  border-radius: 13px;
-  background: var(--client-secondary);
-}
-.client-review form > label {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 14px;
-  color: var(--client-gold);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-.client-review input,
-.client-review select,
-.client-review textarea {
-  width: 100%;
-  border: 1px solid var(--client-border);
-  border-radius: 8px;
-  background: var(--client-primary);
-  color: var(--client-text);
-  padding: 12px;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.client-stars {
-  display: flex;
-  gap: 6px;
-}
-.client-stars button {
-  border: 0;
-  background: transparent;
-  color: var(--client-border);
-  font-size: 28px;
-}
-.client-stars button.active {
-  color: var(--client-gold);
-}
-.client-review form > button {
-  width: 100%;
-  min-height: 48px;
-  border: 0;
-  border-radius: 8px;
-  background: linear-gradient(
-    135deg,
-    #8a6320,
-    var(--client-gold),
-    var(--client-gold-light)
-  );
-  color: #fff;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.client-review form > button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-  filter: grayscale(0.25);
-}
 .client-review-share {
   display: flex;
   justify-content: center;
@@ -2099,7 +2037,6 @@
   .client-site .client-reservation-information-grid section,
   .client-site .client-amenity-grid > div,
   .client-site .client-testimonial-card,
-  .client-site .client-review form,
   .client-site .client-modal,
   .client-site .client-success-overlay > div {
     transition:
@@ -2274,7 +2211,6 @@
   .client-booking-options > button,
   .client-mode-grid button,
   .client-modal-submit,
-  .client-review form > button,
   .client-review-share button,
   .client-whatsapp-contact {
     transition:

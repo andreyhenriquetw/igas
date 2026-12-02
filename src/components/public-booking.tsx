@@ -256,10 +256,6 @@ export function PublicBooking() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [rating, setRating] = useState(0);
-  const [reviewName, setReviewName] = useState("");
-  const [reviewText, setReviewText] = useState("");
-  const [reviewType, setReviewType] = useState("Lazer");
 
   useEffect(() => {
     document.documentElement.dataset.theme = "dark";
@@ -276,7 +272,7 @@ export function PublicBooking() {
     }
 
     const targets = motionRoot.querySelectorAll<HTMLElement>(
-      ".client-booking-content, .client-section-heading, .client-gallery-grid, .client-beach-grid, .client-mode-grid, .client-reservation-information, .client-amenity-grid, .client-testimonials, .client-review form, .client-footer",
+      ".client-booking-content, .client-section-heading, .client-gallery-grid, .client-beach-grid, .client-mode-grid, .client-reservation-information, .client-amenity-grid, .client-testimonials, .client-footer",
     );
     const observer = new IntersectionObserver(
       (entries) => {
@@ -813,35 +809,6 @@ export function PublicBooking() {
     setIsOvernightAutoSelected(false);
     setDurationDays(nextMode?.code === "OVERNIGHT" && date ? "1" : "");
     setError("");
-  }
-
-  function submitReview(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (
-      reviewName.trim().length < 2 ||
-      reviewText.trim().length < 10 ||
-      rating === 0
-    ) {
-      setError(
-        "Informe seu nome, escreva um comentário de pelo menos 10 caracteres e selecione uma avaliação.",
-      );
-      return;
-    }
-    const reviews = JSON.parse(localStorage.getItem("igas-reviews") || "[]");
-    reviews.push({
-      name: reviewName.trim(),
-      rating,
-      comment: reviewText.trim(),
-      stayType: reviewType,
-      date: today,
-    });
-    localStorage.setItem("igas-reviews", JSON.stringify(reviews));
-    setReviewName("");
-    setReviewText("");
-    setReviewType("Lazer");
-    setRating(0);
-    setSuccess("Avaliação enviada. Obrigado por compartilhar sua experiência!");
-    setSuccessOpen(true);
   }
 
   function shareIgasOnWhatsApp() {
@@ -1710,7 +1677,7 @@ export function PublicBooking() {
       <section className="client-section client-review" id="avaliacoes">
         <div className="client-section-heading centered">
           <span>Avaliações</span>
-          <h2>Compartilhe sua experiência</h2>
+          <h2>O que dizem nossos clientes</h2>
           <i />
         </div>
         <div className="client-testimonials">
@@ -1775,56 +1742,6 @@ export function PublicBooking() {
             </div>
           </div>
         </div>
-        <form onSubmit={submitReview}>
-          <label>
-            Nome completo *
-            <input
-              value={reviewName}
-              onChange={(event) => setReviewName(event.target.value)}
-              placeholder="Seu nome"
-            />
-          </label>
-          <label>
-            Tipo de visita
-            <select
-              value={reviewType}
-              onChange={(event) => setReviewType(event.target.value)}
-            >
-              <option>Lazer</option>
-              <option>Família</option>
-              <option>Confraternização</option>
-              <option>Feriado</option>
-            </select>
-          </label>
-          <label>
-            Avaliação geral *
-            <div className="client-stars">
-              {[1, 2, 3, 4, 5].map((value) => (
-                <button
-                  type="button"
-                  className={value <= rating ? "active" : ""}
-                  onClick={() => setRating(value)}
-                  key={value}
-                >
-                  ★
-                </button>
-              ))}
-            </div>
-          </label>
-          <label>
-            Seu comentário *
-            <textarea
-              value={reviewText}
-              onChange={(event) => setReviewText(event.target.value)}
-              rows={4}
-              placeholder="Conte-nos sobre sua experiência no Ígas…"
-            />
-          </label>
-          {error && <p className="client-form-error">{error}</p>}
-          <button type="submit" disabled>
-            Enviar avaliação ✦
-          </button>
-        </form>
         <div className="client-review-share">
           <button type="button" onClick={shareIgasOnWhatsApp}>
             <WhatsAppIcon size={20} />
