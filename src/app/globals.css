@@ -1447,20 +1447,13 @@
   text-align: center;
 }
 .client-testimonials-viewport {
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 .client-testimonials-track,
 .client-testimonial-group {
   display: flex;
   width: max-content;
-}
-.client-testimonials-track {
-  animation: client-testimonials-scroll 48s linear infinite;
-}
-.client-testimonials-viewport:hover .client-testimonials-track,
-.client-testimonials-viewport:focus-within .client-testimonials-track {
-  animation-play-state: paused;
 }
 .client-testimonial-group {
   gap: 16px;
@@ -1523,11 +1516,6 @@
   color: var(--client-text);
   font-size: 13px;
   line-height: 1.6;
-}
-@keyframes client-testimonials-scroll {
-  to {
-    transform: translateX(-50%);
-  }
 }
 .client-review-share {
   display: flex;
@@ -11681,4 +11669,34 @@ body {
   .client-site .client-calendar-actions > .client-calendar-confirm {
     display: none;
   }
+}
+
+.client-site *,
+.client-site *::before,
+.client-site *::after {
+  animation: none !important;
+  scroll-behavior: auto !important;
+  transition: none !important;
+}
+
+.client-site .client-calendar-reset:hover,
+.client-site .client-calendar-confirm:hover,
+.client-site .client-calendar-day.available:hover:not(:disabled),
+.client-site .client-calendar-day.selected-stay:hover:not(:disabled),
+.client-site .client-gallery-item:focus-visible video,
+.client-site .gallery-six .client-gallery-item:focus-visible img,
+.client-site .client-beach-grid figure:hover img,
+.client-site .client-mode-grid button:hover,
+.client-site .client-review-share button:hover,
+.client-site .client-whatsapp-contact:hover,
+.client-site .client-theme:hover,
+.client-site .client-footer nav a:hover,
+.client-site button:not(:disabled):active,
+.client-site .client-mode-grid button:active,
+.client-site .client-testimonial-card:hover {
+  transform: none !important;
+}
+
+:root:has(.client-site) {
+  scroll-behavior: auto !important;
 }

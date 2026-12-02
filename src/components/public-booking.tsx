@@ -262,44 +262,6 @@ export function PublicBooking() {
   }, []);
 
   useEffect(() => {
-    const motionRoot = document.querySelector<HTMLElement>(".client-site");
-    if (
-      !motionRoot ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      !("IntersectionObserver" in window)
-    ) {
-      return;
-    }
-
-    const targets = motionRoot.querySelectorAll<HTMLElement>(
-      ".client-booking-content, .client-section-heading, .client-gallery-grid, .client-beach-grid, .client-mode-grid, .client-reservation-information, .client-amenity-grid, .client-testimonials, .client-footer",
-    );
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting || !(entry.target instanceof HTMLElement))
-            return;
-          entry.target.dataset.motionState = "visible";
-          observer.unobserve(entry.target);
-        });
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -32px 0px" },
-    );
-
-    targets.forEach((target) => {
-      target.dataset.motionState = "pending";
-      observer.observe(target);
-    });
-    motionRoot.dataset.motionReady = "true";
-
-    return () => {
-      observer.disconnect();
-      delete motionRoot.dataset.motionReady;
-      targets.forEach((target) => delete target.dataset.motionState);
-    };
-  }, []);
-
-  useEffect(() => {
     if (hasTrackedClientVisit.current) return;
     hasTrackedClientVisit.current = true;
 
@@ -677,9 +639,7 @@ export function PublicBooking() {
 
     window.scrollTo({
       top: Math.max(0, buttonTop - targetOffset),
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
+      behavior: "auto",
     });
   }
 
@@ -1688,57 +1648,52 @@ export function PublicBooking() {
             className="client-testimonials-viewport"
             role="region"
             aria-label="Depoimentos de clientes"
+            tabIndex={0}
           >
             <div className="client-testimonials-track">
-              {[0, 1].map((group) => (
-                <div
-                  className="client-testimonial-group"
-                  key={group}
-                  aria-hidden={group === 1}
-                >
-                  {TESTIMONIALS.map((testimonial, index) => (
-                    <article
-                      className="client-testimonial-card"
-                      key={`${group}-${index}`}
+              <div className="client-testimonial-group">
+                {TESTIMONIALS.map((testimonial) => (
+                  <article
+                    className="client-testimonial-card"
+                    key={testimonial.name}
+                  >
+                    <div className="client-testimonial-author">
+                      <span className="client-testimonial-avatar">
+                        <Image
+                          src={testimonial.image}
+                          alt={`Foto de ${testimonial.name}`}
+                          fill
+                          sizes="42px"
+                          style={{
+                            transform: `scale(${testimonial.avatarScale}) translate(${testimonial.avatarOffsetX}%, ${testimonial.avatarOffsetY}%)`,
+                          }}
+                        />
+                      </span>
+                      <div>
+                        <strong>{testimonial.name}</strong>
+                        <small>{testimonial.visitType}</small>
+                      </div>
+                    </div>
+                    <div
+                      className="client-testimonial-stars"
+                      aria-label={`${testimonial.rating} de 5 estrelas`}
                     >
-                      <div className="client-testimonial-author">
-                        <span className="client-testimonial-avatar">
-                          <Image
-                            src={testimonial.image}
-                            alt={`Foto de ${testimonial.name}`}
-                            fill
-                            sizes="42px"
-                            style={{
-                              transform: `scale(${testimonial.avatarScale}) translate(${testimonial.avatarOffsetX}%, ${testimonial.avatarOffsetY}%)`,
-                            }}
-                          />
+                      {Array.from({ length: 5 }, (_, star) => (
+                        <span
+                          className={
+                            star < testimonial.rating ? "active" : ""
+                          }
+                          key={star}
+                          aria-hidden="true"
+                        >
+                          ★
                         </span>
-                        <div>
-                          <strong>{testimonial.name}</strong>
-                          <small>{testimonial.visitType}</small>
-                        </div>
-                      </div>
-                      <div
-                        className="client-testimonial-stars"
-                        aria-label={`${testimonial.rating} de 5 estrelas`}
-                      >
-                        {Array.from({ length: 5 }, (_, star) => (
-                          <span
-                            className={
-                              star < testimonial.rating ? "active" : ""
-                            }
-                            key={star}
-                            aria-hidden="true"
-                          >
-                            ★
-                          </span>
-                        ))}
-                      </div>
-                      <p>“{testimonial.text}”</p>
-                    </article>
-                  ))}
-                </div>
-              ))}
+                      ))}
+                    </div>
+                    <p>“{testimonial.text}”</p>
+                  </article>
+                ))}
+              </div>
             </div>
           </div>
         </div>
