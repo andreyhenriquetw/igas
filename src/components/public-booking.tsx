@@ -1078,15 +1078,6 @@ export function PublicBooking() {
                       isDateAvailableForMode(day, mode, occupied, 1),
                   );
                   const availableForStart = available;
-                  const overnightUnavailableButDayUseAvailable = Boolean(
-                    !date &&
-                    selectedMode?.code === "OVERNIGHT" &&
-                    dayUseMode &&
-                    !availableForStart &&
-                    !availabilityLoading &&
-                    !availabilityError &&
-                    isDateAvailableForMode(day, dayUseMode, occupied, 1),
-                  );
                   const availableForStayDate = Boolean(
                     selectingStay &&
                     date &&
@@ -1104,10 +1095,17 @@ export function PublicBooking() {
                       selectedNightCount,
                     ),
                   );
-                  const isLaterStayDate = Boolean(date && day > date);
-                  const availableForSelection = isLaterStayDate
-                    ? availableForStayDate
-                    : availableForStart || availableForStayDate;
+                  const overnightUnavailableButDayUseAvailable = Boolean(
+                    selectedMode?.code === "OVERNIGHT" &&
+                    dayUseMode &&
+                    !availableForStart &&
+                    !availableForStayDate &&
+                    !availabilityLoading &&
+                    !availabilityError &&
+                    isDateAvailableForMode(day, dayUseMode, occupied, 1),
+                  );
+                  const availableForSelection =
+                    availableForStart || availableForStayDate;
                   const availableForDisplay = selectedMode
                     ? availableForSelection
                     : availableForAnyMode;
@@ -1154,7 +1152,11 @@ export function PublicBooking() {
                             : date && day > date
                               ? availableForStayDate
                                 ? `${selectedNightCount} ${selectedNightCount === 1 ? "noite selecionada" : "noites selecionadas"}`
-                                : "Indisponível para esse período"
+                                : availableForStart
+                                  ? "Disponível para uma nova entrada — clique para trocar a data"
+                                  : overnightUnavailableButDayUseAvailable
+                                    ? "Disponível para Day Use, indisponível para pernoite"
+                                    : "Indisponível para esse período"
                               : overnightUnavailableButDayUseAvailable
                                 ? "Indisponível para pernoite"
                               : availableForStart
