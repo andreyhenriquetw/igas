@@ -1293,12 +1293,6 @@ export function PublicBooking() {
                   <i className="legend-selected" />
                   Período selecionado
                 </span>
-                {selectedMode?.code === "OVERNIGHT" && (
-                  <span>
-                    <i className="legend-dayuse-available" />
-                    Disponível para Day Use
-                  </span>
-                )}
               </div>
               {availabilityLoading && (
                 <p className="client-calendar-message" role="status">

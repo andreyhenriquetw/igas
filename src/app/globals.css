@@ -916,9 +916,6 @@
   color: #e48a8a;
   text-decoration: line-through;
 }
-.legend-dayuse-available {
-  background: #77d19b;
-}
 .client-calendar-day.checkout-candidate {
   border-style: dashed;
   border-color: rgba(232, 190, 114, 0.7);
@@ -1628,8 +1625,15 @@
 }
 .client-testimonials-viewport {
   position: relative;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  overflow: hidden;
+  scrollbar-width: none;
+  scrollbar-color: transparent transparent;
+  -ms-overflow-style: none;
+}
+.client-testimonials-viewport::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .client-testimonials-viewport::before,
 .client-testimonials-viewport::after {
