@@ -1541,8 +1541,35 @@
   text-align: center;
 }
 .client-testimonials-viewport {
+  position: relative;
   overflow-x: auto;
   scrollbar-width: thin;
+}
+.client-testimonials-viewport::before,
+.client-testimonials-viewport::after {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 64px;
+  content: "";
+  pointer-events: none;
+}
+.client-testimonials-viewport::before {
+  left: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--client-primary) 88%, black),
+    transparent
+  );
+}
+.client-testimonials-viewport::after {
+  right: 0;
+  background: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--client-primary) 88%, black),
+    transparent
+  );
 }
 .client-testimonials-track,
 .client-testimonial-group {
@@ -2048,7 +2075,6 @@
 @media (prefers-reduced-motion: reduce) {
   .client-testimonials-viewport {
     overflow-x: auto;
-    mask-image: none;
   }
   .client-testimonials-track {
     animation: none;

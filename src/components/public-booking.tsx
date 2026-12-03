@@ -7,6 +7,7 @@ import {
   changeKey,
   changeMonthKey,
   getCalendarDayDifference,
+  getInclusiveNightCount,
   monthBounds,
 } from "@/lib/calendar-dates";
 import { uppercaseName } from "@/lib/name";
@@ -701,16 +702,21 @@ export function PublicBooking() {
     }
 
     if (selectedMode?.code === "OVERNIGHT" && date && durationDays) {
-      const selectedEnd = addDays(date, Number(durationDays));
-      if (day > date && day < selectedEnd) {
-        setDurationDays(String(getCalendarDayDifference(date, day)));
+      const nights = getInclusiveNightCount(date, day);
+      if (
+        day > date &&
+        nights <= OVERNIGHT_MAX_NIGHTS &&
+        overnightMode &&
+        isDateAvailableForMode(date, overnightMode, occupied, nights)
+      ) {
+        setDurationDays(String(nights));
         setError("");
         return;
       }
     }
 
     if (selectedMode?.code === "OVERNIGHT") {
-      const nights = date ? getCalendarDayDifference(date, day) : 1;
+      const nights = date ? getInclusiveNightCount(date, day) : 1;
       if (
         date &&
         day >= date &&
@@ -1046,7 +1052,9 @@ export function PublicBooking() {
                     date && selectedMode && overnightMode,
                   );
                   const selectedNightCount = date
-                    ? getCalendarDayDifference(date, day)
+                    ? selectedMode?.code === "OVERNIGHT"
+                      ? getInclusiveNightCount(date, day)
+                      : getCalendarDayDifference(date, day)
                     : 0;
                   const isSelectedCheckoutDay = Boolean(
                     date &&
@@ -1134,7 +1142,11 @@ export function PublicBooking() {
                     .filter(Boolean)
                     .join(" ");
                   const status = isSelectedCheckoutDay
-                    ? `Saída atual até ${OVERNIGHT_CHECKOUT_TIME}`
+                    ? availableForStayDate
+                      ? `Saída atual até ${OVERNIGHT_CHECKOUT_TIME}; clique para incluir a noite ${selectedNightCount}`
+                      : availableForStart
+                        ? "Disponível para uma nova entrada — clique para trocar a data"
+                        : `Saída atual até ${OVERNIGHT_CHECKOUT_TIME}`
                     : past
                       ? "Data passada"
                       : !selectedMode
@@ -1151,7 +1163,11 @@ export function PublicBooking() {
                             ? "Disponibilidade indisponível"
                             : date && day > date
                               ? availableForStayDate
-                                ? `${selectedNightCount} ${selectedNightCount === 1 ? "noite selecionada" : "noites selecionadas"}`
+                                ? selectedMode.code === "OVERNIGHT"
+                                  ? selectedNightCount <= Number(durationDays)
+                                    ? `Noite ${selectedNightCount} incluída; clique para encurtar o período até esta noite`
+                                    : `Clique para incluir a noite ${selectedNightCount} e sair em ${formatDateKey(addDays(date, selectedNightCount))}`
+                                  : `${selectedNightCount} ${selectedNightCount === 1 ? "noite selecionada" : "noites selecionadas"}`
                                 : availableForStart
                                   ? "Disponível para uma nova entrada — clique para trocar a data"
                                   : overnightUnavailableButDayUseAvailable
@@ -1168,7 +1184,9 @@ export function PublicBooking() {
                   const dayLabel = isSelectedCheckoutDay
                     ? status
                     : isSelectedStayDay && day !== date
-                      ? `${selectedMode?.code === "OVERNIGHT" ? `Noite ${selectedStayOrdinal} incluída` : `Dia ${selectedStayOrdinal} do período selecionado`}. Clique para remover esta data e as seguintes do período.`
+                      ? selectedMode?.code === "OVERNIGHT"
+                        ? `Noite ${selectedStayOrdinal} incluída. Clique para encurtar o período até esta noite.`
+                        : `Dia ${selectedStayOrdinal} do período selecionado. Clique para remover esta data e as seguintes do período.`
                       : isSelectedStayDay
                         ? "Entrada selecionada. Clique para limpar o período."
                         : status;
