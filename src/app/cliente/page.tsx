@@ -16,9 +16,9 @@ export const metadata: Metadata = {
       "Conheça o Ígas Balneário! Confira os dias disponíveis, nossos preços e planeje sua visita.",
     images: [
       {
-        url: "/igaslink.png",
-        width: 1297,
-        height: 1213,
+        url: "/igaslink-og.jpg",
+        width: 1200,
+        height: 630,
         alt: "Balneário Ígas — Natureza e Conexão",
       },
     ],
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     title: "Ígas Balneário | Dias disponíveis e preços",
     description:
       "Conheça o Ígas Balneário! Confira os dias disponíveis, nossos preços e planeje sua visita.",
-    images: ["/igaslink.png"],
+    images: ["/igaslink-og.jpg"],
   },
   manifest: "/cliente-manifest.webmanifest",
   appleWebApp: {
