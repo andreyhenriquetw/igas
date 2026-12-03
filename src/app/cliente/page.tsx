@@ -4,14 +4,16 @@ import { PublicBooking } from "@/components/public-booking";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://igas-puce.vercel.app"),
-  title: "Balneário Ígas | Agendamento",
-  description: "Conheça o Balneário Ígas e solicite seu agendamento.",
+  title: "Ígas Balneário | Dias disponíveis e preços",
+  description:
+    "Conheça o Ígas Balneário! Confira os dias disponíveis, nossos preços e planeje sua visita.",
   openGraph: {
     type: "website",
     url: "/cliente",
     siteName: "Balneário Ígas",
-    title: "Balneário Ígas | Agendamento",
-    description: "Conheça o Balneário Ígas e solicite seu agendamento.",
+    title: "Ígas Balneário | Dias disponíveis e preços",
+    description:
+      "Conheça o Ígas Balneário! Confira os dias disponíveis, nossos preços e planeje sua visita.",
     images: [
       {
         url: "/igaslink.png",
@@ -23,8 +25,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Balneário Ígas | Agendamento",
-    description: "Conheça o Balneário Ígas e solicite seu agendamento.",
+    title: "Ígas Balneário | Dias disponíveis e preços",
+    description:
+      "Conheça o Ígas Balneário! Confira os dias disponíveis, nossos preços e planeje sua visita.",
     images: ["/igaslink.png"],
   },
   manifest: "/cliente-manifest.webmanifest",
