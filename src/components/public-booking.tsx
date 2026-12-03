@@ -1251,6 +1251,10 @@ export function PublicBooking() {
                       aria-label={`${day.slice(-2)}: ${dayLabel}`}
                       aria-pressed={isSelectedStayDay}
                       onClick={() => {
+                        if (isBlockedOvernightSelection) {
+                          setBlockedOvernightSelectionDate("");
+                          return;
+                        }
                         if (overnightUnavailableButDayUseAvailable) {
                           setBlockedOvernightSelectionDate(day);
                           return;
