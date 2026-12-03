@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ChevronLeft, ChevronRight, CircleAlert, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  X,
+} from "lucide-react";
 import Image from "next/image";
 import {
   changeKey,
@@ -165,6 +171,11 @@ function formatShortDateKey(value: string) {
   return `${value.slice(8, 10)}/${value.slice(5, 7)}`;
 }
 
+function formatTime(value: string) {
+  const [hour, minute] = value.split(":");
+  return `${Number(hour)}:${minute}`;
+}
+
 function addDays(value: string, days: number) {
   const date = new Date(`${value}T12:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() + days);
@@ -232,6 +243,8 @@ export function PublicBooking() {
   const [isOvernightAutoSelected, setIsOvernightAutoSelected] = useState(false);
   const [date, setDate] = useState("");
   const [durationDays, setDurationDays] = useState("");
+  const [blockedOvernightSelectionDate, setBlockedOvernightSelectionDate] =
+    useState("");
   const [calendarStartMonth] = useState(`${today.slice(0, 7)}-01`);
   const [calendarMonth, setCalendarMonth] = useState(calendarStartMonth);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -692,10 +705,12 @@ export function PublicBooking() {
       date && date >= nextAvailabilityStart && date < nextAvailabilityEnd,
     );
     setCalendarMonth(nextMonthKey);
+    setBlockedOvernightSelectionDate("");
     if (!keepCheckIn) clearStaySelection();
   }
 
   function selectCalendarDate(day: string) {
+    setBlockedOvernightSelectionDate("");
     if (date && day === date) {
       clearStaySelection();
       return;
@@ -764,6 +779,7 @@ export function PublicBooking() {
   function clearStaySelection() {
     setDate("");
     setDurationDays("");
+    setBlockedOvernightSelectionDate("");
     if (isOvernightAutoSelected) {
       const dayUseMode = modes.find((mode) => mode.code === "DAY_USE");
       if (dayUseMode) setModeId(dayUseMode.id);
@@ -775,6 +791,7 @@ export function PublicBooking() {
   function selectMode(nextModeId: string) {
     const nextMode = modes.find((mode) => mode.id === nextModeId);
     setModeId(nextModeId);
+    setBlockedOvernightSelectionDate("");
     setIsOvernightAutoSelected(false);
     setDurationDays(nextMode?.code === "OVERNIGHT" && date ? "1" : "");
     setError("");
@@ -794,6 +811,7 @@ export function PublicBooking() {
     setIsOvernightAutoSelected(false);
     setDate("");
     setDurationDays("");
+    setBlockedOvernightSelectionDate("");
     setGuestName("");
     setGuestContact("");
     setGuestCpf("");
@@ -817,6 +835,23 @@ export function PublicBooking() {
           occupied,
           selectedMode.code === "OVERNIGHT" ? Number(durationDays) : 1,
         )),
+  );
+  const blockedOvernightReasonDate = blockedOvernightSelectionDate
+    ? addDays(blockedOvernightSelectionDate, 1)
+    : "";
+  const blockedOvernightNightCount =
+    blockedOvernightSelectionDate &&
+    date &&
+    selectedMode?.code === "OVERNIGHT" &&
+    blockedOvernightSelectionDate > date
+      ? getInclusiveNightCount(date, blockedOvernightSelectionDate)
+      : 1;
+  const blockedOvernightReasonIsOccupied = Boolean(
+    blockedOvernightReasonDate &&
+      modes.length > 0 &&
+      !modes.some((mode) =>
+        isDateAvailableForMode(blockedOvernightReasonDate, mode, occupied, 1),
+      ),
   );
 
   useEffect(() => {
@@ -1033,6 +1068,40 @@ export function PublicBooking() {
                   ›
                 </button>
               </div>
+              <div
+                className={`client-checkout-warning-slot${blockedOvernightSelectionDate ? " is-visible" : ""}`}
+                aria-hidden={!blockedOvernightSelectionDate}
+              >
+                <div
+                  className="client-checkout-adjacent-warning is-overnight-blocked"
+                  role={blockedOvernightSelectionDate ? "status" : undefined}
+                  aria-live={
+                    blockedOvernightSelectionDate ? "polite" : undefined
+                  }
+                >
+                  <CircleAlert
+                    size={17}
+                    color="#ff4d4f"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong>
+                      {blockedOvernightSelectionDate
+                        ? blockedOvernightNightCount === 1
+                          ? `Dia ${blockedOvernightSelectionDate.slice(-2)} indisponível para 1 pernoite`
+                          : `Não é possível reservar ${blockedOvernightNightCount} noites`
+                        : ""}
+                    </strong>
+                    <small>
+                      {blockedOvernightSelectionDate
+                        ? blockedOvernightReasonIsOccupied
+                          ? `O dia ${blockedOvernightReasonDate.slice(-2)} está reservado.`
+                          : `Não há disponibilidade para pernoite no dia ${blockedOvernightSelectionDate.slice(-2)}.`
+                        : ""}
+                    </small>
+                  </span>
+                </div>
+              </div>
               <div className="client-calendar-weekdays" aria-hidden="true">
                 {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(
                   (weekday) => (
@@ -1117,24 +1186,25 @@ export function PublicBooking() {
                   const availableForDisplay = selectedMode
                     ? availableForSelection
                     : availableForAnyMode;
+                  const isBlockedOvernightSelection =
+                    day === blockedOvernightSelectionDate;
                   const dayClasses = [
                     "client-calendar-day",
                     !inMonth && "outside-month",
                     day === today && "today",
                     day === date && "selected",
+                    isBlockedOvernightSelection &&
+                      "overnight-blocked-selected",
                     isSelectedStayDay && day !== date && "selected-stay",
                     isSelectedCheckoutDay && "checkout-candidate",
                     past && "past",
-                    overnightUnavailableButDayUseAvailable &&
-                      "overnight-unavailable",
                     modes.length > 0 &&
                     inMonth &&
                     !past &&
                     !availabilityLoading &&
                     !availabilityError
-                      ? overnightUnavailableButDayUseAvailable
-                        ? ""
-                        : availableForDisplay
+                      ? availableForDisplay ||
+                        overnightUnavailableButDayUseAvailable
                         ? "available"
                         : "unavailable"
                       : "",
@@ -1174,7 +1244,9 @@ export function PublicBooking() {
                                     ? "Disponível para Day Use, indisponível para pernoite"
                                     : "Indisponível para esse período"
                               : overnightUnavailableButDayUseAvailable
-                                ? "Indisponível para pernoite"
+                                ? isBlockedOvernightSelection
+                                    ? "Indisponível para pernoite. Veja o aviso."
+                                    : "Disponível para Day Use; clique para ver a disponibilidade de pernoite."
                               : availableForStart
                                 ? "Disponível"
                                 : "Indisponível";
@@ -1201,19 +1273,34 @@ export function PublicBooking() {
                         !selectedMode ||
                         availabilityLoading ||
                         Boolean(availabilityError) ||
-                        !availableForSelection
+                        (!availableForSelection &&
+                          !overnightUnavailableButDayUseAvailable)
                       }
                       aria-label={`${day.slice(-2)}: ${dayLabel}`}
                       aria-pressed={isSelectedStayDay}
-                      onClick={() => selectCalendarDate(day)}
+                      onClick={() => {
+                        if (overnightUnavailableButDayUseAvailable) {
+                          setBlockedOvernightSelectionDate(day);
+                          return;
+                        }
+                        selectCalendarDate(day);
+                      }}
                       style={
-                        day === date
+                        isBlockedOvernightSelection
                           ? {
-                              background: "#c4963a",
-                              borderColor: "#e8be72",
-                              color: "#fff",
+                              border: "2px solid #ff4d4f",
+                              backgroundColor: "rgba(82, 179, 122, 0.12)",
+                              color: "#77d19b",
+                              outline: "2px solid rgba(255, 77, 79, 0.4)",
+                              outlineOffset: "1px",
                             }
-                          : undefined
+                          : day === date
+                            ? {
+                                background: "#c4963a",
+                                borderColor: "#e8be72",
+                                color: "#fff",
+                              }
+                            : undefined
                       }
                     >
                       {Number(day.slice(-2))}
@@ -1236,8 +1323,8 @@ export function PublicBooking() {
                 </span>
                 {selectedMode?.code === "OVERNIGHT" && (
                   <span>
-                    <i className="legend-overnight-unavailable" />
-                    Indisponível para pernoite
+                    <i className="legend-dayuse-available" />
+                    Disponível para Day Use
                   </span>
                 )}
               </div>
@@ -1266,7 +1353,40 @@ export function PublicBooking() {
                       : "Nenhuma modalidade disponível no momento."
                     : selectedMode.code === "OVERNIGHT"
                       ? date && durationDays
-                        ? `${durationDays} ${Number(durationDays) === 1 ? "noite selecionada" : "noites selecionadas"} · saída em ${formatDateKey(addDays(date, Number(durationDays)))} até ${OVERNIGHT_CHECKOUT_TIME}. Clique na entrada para limpar ou em uma data anterior para encurtar o período.`
+                        ? <>
+                            {durationDays}{" "}
+                            {Number(durationDays) === 1
+                              ? "dia selecionado"
+                              : "dias selecionados"}{" "}
+                            · Entrada às {formatTime(selectedMode.defaultStart)}{" "}
+                            em {formatShortDateKey(date)} · saída em{" "}
+                            {formatShortDateKey(
+                              addDays(date, Number(durationDays)),
+                            )}{" "}
+                            até{" "}
+                            <span className="client-calendar-checkout-time">
+                              {OVERNIGHT_CHECKOUT_TIME}.
+                              {!conflict &&
+                                !availabilityLoading &&
+                                !availabilityError &&
+                                !blockedOvernightSelectionDate && (
+                                  <CircleCheck
+                                    className="client-calendar-availability-icon"
+                                    size={16}
+                                    role="img"
+                                    aria-label="Datas disponíveis para reserva"
+                                  />
+                                )}
+                            </span>
+                            {!conflict &&
+                              !availabilityLoading &&
+                              !availabilityError &&
+                              !blockedOvernightSelectionDate && (
+                                <span className="client-calendar-availability-label">
+                                  Datas disponíveis para reserva
+                                </span>
+                              )}
+                          </>
                         : `Selecione a entrada e a data de saída para definir de 1 a ${OVERNIGHT_MAX_NIGHTS} noites. A data de saída não conta como noite.`
                       : date
                         ? `${formatDateKey(date)} selecionado para Day Use. Clique novamente para desmarcar ou selecione a data de saída para ativar Pernoite automaticamente.`

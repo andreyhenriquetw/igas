@@ -739,7 +739,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 .client-calendar-header h3 {
   margin: 0;
@@ -778,6 +778,26 @@
   color: var(--client-text);
   font-size: 14px;
   line-height: 1.5;
+}
+.client-calendar-checkout-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.client-calendar-availability-icon {
+  display: inline-block;
+  color: #77d19b;
+  vertical-align: middle;
+}
+.client-calendar-availability-label {
+  display: block;
+  margin-top: 3px;
+  color: #77d19b;
+  font-weight: 600;
+}
+.client-calendar-availability-icon svg {
+  flex: 0 0 auto;
 }
 .client-calendar-actions {
   display: grid;
@@ -896,17 +916,8 @@
   color: #e48a8a;
   text-decoration: line-through;
 }
-.client-calendar-day.overnight-unavailable {
-  border-color: rgba(139, 164, 196, 0.4);
-  background: rgba(113, 139, 174, 0.16);
-  color: #b6c8df;
-  text-decoration: none;
-}
-.client-calendar-day.overnight-unavailable:disabled {
-  cursor: not-allowed;
-}
-.legend-overnight-unavailable {
-  background: #91a9c7;
+.legend-dayuse-available {
+  background: #77d19b;
 }
 .client-calendar-day.checkout-candidate {
   border-style: dashed;
@@ -943,6 +954,16 @@
 .client-calendar-day.today:not(.selected) {
   box-shadow: inset 0 0 0 1px var(--client-gold);
 }
+.client-site .client-calendar-day.overnight-blocked-selected,
+.client-site .client-calendar-day.overnight-blocked-selected:hover,
+.client-site .client-calendar-day.overnight-blocked-selected:focus {
+  border: 2px solid #ff4d4f !important;
+  background: rgba(82, 179, 122, 0.12) !important;
+  color: #77d19b !important;
+  outline: 2px solid rgba(255, 77, 79, 0.4) !important;
+  outline-offset: 1px;
+  box-shadow: inset 0 0 0 1px rgba(255, 77, 79, 0.45) !important;
+}
 .client-calendar-day.outside-month {
   visibility: hidden;
 }
@@ -952,6 +973,71 @@
 }
 .client-calendar-day:disabled {
   cursor: default;
+}
+.client-checkout-warning-slot {
+  max-height: 0;
+  margin-top: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  transform-origin: top center;
+  transition:
+    max-height 280ms ease,
+    margin-top 280ms ease,
+    margin-bottom 280ms ease,
+    opacity 200ms ease,
+    transform 280ms ease;
+}
+.client-checkout-warning-slot.is-visible {
+  max-height: 80px;
+  margin-top: 4px;
+  margin-bottom: 20px;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.client-checkout-adjacent-warning {
+  display: flex;
+  width: min(100%, 300px);
+  max-width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 9px;
+  margin: 2px auto 0;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--client-gold) 55%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--client-gold) 12%, var(--client-primary));
+  color: var(--client-gold-light);
+  box-shadow: 0 5px 16px rgb(0 0 0 / 14%);
+}
+.client-checkout-adjacent-warning.is-overnight-blocked {
+  border-color: rgba(139, 164, 196, 0.55);
+  background: color-mix(in srgb, #718bae 14%, var(--client-primary));
+  color: #c8d8ec;
+}
+.client-checkout-adjacent-warning.is-overnight-blocked > svg {
+  color: #ff4d4f;
+}
+.client-checkout-adjacent-warning > svg {
+  flex: 0 0 auto;
+}
+.client-checkout-adjacent-warning span {
+  display: grid;
+  gap: 2px;
+}
+.client-checkout-adjacent-warning strong {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.client-checkout-adjacent-warning small {
+  color: var(--client-muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+@media (prefers-reduced-motion: reduce) {
+  .client-checkout-warning-slot {
+    transition: none;
+  }
 }
 .client-calendar-legend {
   display: flex;
