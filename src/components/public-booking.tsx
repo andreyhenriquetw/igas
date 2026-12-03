@@ -240,7 +240,6 @@ export function PublicBooking() {
   const hasTrackedClientVisit = useRef(false);
   const [modes, setModes] = useState<Mode[]>([]);
   const [modeId, setModeId] = useState("");
-  const [isOvernightAutoSelected, setIsOvernightAutoSelected] = useState(false);
   const [date, setDate] = useState("");
   const [durationDays, setDurationDays] = useState("");
   const [blockedOvernightSelectionDate, setBlockedOvernightSelectionDate] =
@@ -751,26 +750,6 @@ export function PublicBooking() {
       return;
     }
 
-    if (
-      selectedMode?.code === "DAY_USE" &&
-      date &&
-      day > date &&
-      overnightMode
-    ) {
-      const nights = getCalendarDayDifference(date, day);
-      if (
-        nights >= 1 &&
-        nights <= OVERNIGHT_MAX_NIGHTS &&
-        isDateAvailableForMode(date, overnightMode, occupied, nights)
-      ) {
-        setModeId(overnightMode.id);
-        setIsOvernightAutoSelected(true);
-        setDurationDays(String(nights));
-        setError("");
-        return;
-      }
-    }
-
     setDate(day);
     setDurationDays("");
     setError("");
@@ -780,11 +759,6 @@ export function PublicBooking() {
     setDate("");
     setDurationDays("");
     setBlockedOvernightSelectionDate("");
-    if (isOvernightAutoSelected) {
-      const dayUseMode = modes.find((mode) => mode.code === "DAY_USE");
-      if (dayUseMode) setModeId(dayUseMode.id);
-    }
-    setIsOvernightAutoSelected(false);
     setError("");
   }
 
@@ -792,7 +766,6 @@ export function PublicBooking() {
     const nextMode = modes.find((mode) => mode.id === nextModeId);
     setModeId(nextModeId);
     setBlockedOvernightSelectionDate("");
-    setIsOvernightAutoSelected(false);
     setDurationDays(nextMode?.code === "OVERNIGHT" && date ? "1" : "");
     setError("");
   }
@@ -808,7 +781,6 @@ export function PublicBooking() {
     setSuccessOpen(false);
     setBookingOpen(false);
     setModeId(modes[0]?.id ?? "");
-    setIsOvernightAutoSelected(false);
     setDate("");
     setDurationDays("");
     setBlockedOvernightSelectionDate("");
@@ -1389,8 +1361,8 @@ export function PublicBooking() {
                           </>
                         : `Selecione a entrada e a data de saída para definir de 1 a ${OVERNIGHT_MAX_NIGHTS} noites. A data de saída não conta como noite.`
                       : date
-                        ? `${formatDateKey(date)} selecionado para Day Use. Clique novamente para desmarcar ou selecione a data de saída para ativar Pernoite automaticamente.`
-                        : `Escolha uma data para Day Use ou selecione a entrada e a data de saída consecutiva para ativar Pernoite automaticamente. A data de saída não conta como noite. Clique novamente na entrada para desmarcar.`}
+                        ? `${formatDateKey(date)} selecionado para Day Use. Clique novamente para desmarcar.`
+                        : "Escolha uma data para Day Use. Para pernoitar, selecione a modalidade Pernoite antes de escolher as datas."}
                   </p>
                   {date && (
                     <div className="client-calendar-actions">
