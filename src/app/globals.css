@@ -645,10 +645,91 @@
   margin: auto;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(230px, 0.7fr);
+  grid-template-areas:
+    "calendar mode"
+    "calendar details";
+  grid-template-rows: auto 1fr;
   gap: 24px;
-  align-items: start;
+  align-items: stretch;
+}
+.client-booking-mode {
+  grid-area: mode;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.client-mode-instruction,
+.client-mode-loading {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--client-gold);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--client-gold) 9%, var(--client-primary));
+  color: var(--client-text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.client-mode-choices {
+  display: grid;
+  gap: 10px;
+}
+.client-booking-mode .client-mode-choice {
+  display: flex;
+  min-width: 0;
+  min-height: 72px;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--client-border);
+  border-radius: 8px;
+  background: var(--client-primary);
+  color: var(--client-text);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.client-booking-mode .client-mode-choice:hover {
+  border-color: var(--client-gold-light);
+}
+.client-booking-mode .client-mode-choice.is-selected {
+  border-color: var(--client-gold-light);
+  background: color-mix(in srgb, var(--client-gold) 12%, var(--client-primary));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--client-gold) 24%, transparent);
+}
+.client-booking-mode .client-mode-choice input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 0;
+  accent-color: var(--client-gold);
+}
+.client-booking-mode .client-mode-choice:focus-within {
+  outline: 2px solid var(--client-gold-light);
+  outline-offset: 2px;
+}
+.client-mode-choice-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.client-mode-choice-copy strong {
+  font-size: 16px;
+  line-height: 1.3;
+}
+.client-mode-choice-copy small {
+  color: var(--client-muted);
+  font-size: 14px;
+  line-height: 1.3;
 }
 .client-calendar-panel {
+  grid-area: calendar;
+  align-self: stretch;
   padding: 18px;
   border: 1px solid var(--client-border);
   border-radius: 12px;
@@ -686,7 +767,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
-  margin: -4px 0 14px;
+  margin: 20px 0 0;
   padding: 11px 12px;
   border: 1px solid rgba(196, 150, 58, 0.35);
   border-radius: 8px;
@@ -815,6 +896,18 @@
   color: #e48a8a;
   text-decoration: line-through;
 }
+.client-calendar-day.overnight-unavailable {
+  border-color: rgba(139, 164, 196, 0.4);
+  background: rgba(113, 139, 174, 0.16);
+  color: #b6c8df;
+  text-decoration: none;
+}
+.client-calendar-day.overnight-unavailable:disabled {
+  cursor: not-allowed;
+}
+.legend-overnight-unavailable {
+  background: #91a9c7;
+}
 .client-calendar-day.checkout-candidate {
   border-style: dashed;
   border-color: rgba(232, 190, 114, 0.7);
@@ -899,6 +992,7 @@
   color: #e48a8a;
 }
 .client-booking-options {
+  grid-area: details;
   display: grid;
   gap: 16px;
 }
@@ -1455,6 +1549,17 @@
   display: flex;
   width: max-content;
 }
+.client-site .client-testimonials-track {
+  animation: client-testimonials-scroll 48s linear infinite !important;
+}
+.client-site
+  .client-testimonials-viewport:hover
+  .client-testimonials-track,
+.client-site
+  .client-testimonials-viewport:focus-within
+  .client-testimonials-track {
+  animation-play-state: paused !important;
+}
 .client-testimonial-group {
   gap: 16px;
   padding-right: 16px;
@@ -1516,6 +1621,11 @@
   color: var(--client-text);
   font-size: 13px;
   line-height: 1.6;
+}
+@keyframes client-testimonials-scroll {
+  to {
+    transform: translateX(-50%);
+  }
 }
 .client-review-share {
   display: flex;
@@ -1813,7 +1923,12 @@
     font-size: 21px;
   }
   .client-calendar-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "mode"
+      "calendar"
+      "details";
+    grid-template-rows: auto;
   }
   .client-gallery-grid {
     grid-template-columns: 1fr 1fr;

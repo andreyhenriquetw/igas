@@ -34,6 +34,10 @@ test("calculates stay nights across month boundaries", () => {
   assert.equal(getCalendarDayDifference("2026-12-01", "2026-11-28"), -3);
 });
 
+test("counts the day after check-in as checkout after one night", () => {
+  assert.equal(getCalendarDayDifference("2026-12-03", "2026-12-04"), 1);
+});
+
 test("counts selected calendar dates inclusively as overnight nights", () => {
   assert.equal(getInclusiveNightCount("2026-11-28", "2026-11-28"), 1);
   assert.equal(getInclusiveNightCount("2026-11-28", "2026-11-29"), 2);
