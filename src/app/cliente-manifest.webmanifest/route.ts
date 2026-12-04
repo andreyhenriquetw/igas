@@ -6,7 +6,7 @@ export function GET() {
       id: "/cliente",
       name: "ÍGAS Clientes",
       short_name: "ÍGAS Clientes",
-      description: "Agendamento e informações do Balneário Ígas.",
+      description: "Agendamento e informações do Ígas Balneário.",
       start_url: "/cliente",
       scope: "/cliente",
       display: "standalone",

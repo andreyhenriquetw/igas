@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "/cliente",
-    siteName: "Balneário Ígas",
+    siteName: "Ígas Balneário",
     title: "Ígas Balneário | Dias disponíveis e preços",
     description:
       "Conheça o Ígas Balneário! Confira os dias disponíveis, nossos preços e planeje sua visita.",
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
         url: "/igaslink-og.jpg",
         width: 1200,
         height: 630,
-        alt: "Balneário Ígas — Natureza e Conexão",
+        alt: "Ígas Balneário — Natureza e Conexão",
       },
     ],
   },

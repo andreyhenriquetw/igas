@@ -39,7 +39,7 @@ const entry: CalendarEntryDto = {
 test("includes reservation dates and the verified 50/50 payment terms on confirmation", () => {
   const message = buildBookingStatusMessage(entry, "confirm");
 
-  assert.match(message, /agendamento no Balneário ÍGAS foi confirmado/);
+  assert.match(message, /agendamento no Ígas Balneário foi confirmado/);
   assert.match(message, /Valor total: R\$\s?2\.700,00/);
   assert.match(message, /sinal de 50% \(R\$\s?1\.350,00\)/);
   assert.match(message, /50% restantes são pagos no check-in/);

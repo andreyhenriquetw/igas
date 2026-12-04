@@ -65,7 +65,7 @@ export function buildBookingStatusMessage(
           ];
 
     return [
-      `Olá, ${guestName}! Seu agendamento no Balneário ÍGAS foi confirmado.`,
+      `Olá, ${guestName}! Seu agendamento no Ígas Balneário foi confirmado.`,
       "",
       ...reservationDetails,
       ...paymentDetails,
@@ -86,7 +86,7 @@ export function buildBookingStatusMessage(
           ];
 
     return [
-      `Olá, ${guestName}. Agradecemos por escolher o Balneário ÍGAS.`,
+      `Olá, ${guestName}. Agradecemos por escolher o Ígas Balneário.`,
       "",
       "Infelizmente, não será possível confirmar esta solicitação de agendamento.",
       ...reservationDetails,
@@ -110,7 +110,7 @@ export function buildBookingStatusMessage(
         ];
 
   return [
-    `Olá, ${guestName}. Informamos que o agendamento no Balneário ÍGAS foi cancelado.`,
+    `Olá, ${guestName}. Informamos que o agendamento no Ígas Balneário foi cancelado.`,
     "",
     ...reservationDetails,
     ...paymentDetails,

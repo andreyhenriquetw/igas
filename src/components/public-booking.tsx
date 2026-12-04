@@ -849,7 +849,7 @@ export function PublicBooking() {
           <a
             className="client-brand"
             href="#inicio"
-            aria-label="Balneário Ígas"
+            aria-label="Ígas Balneário"
           >
             <img
               className="client-logo-dark"
@@ -859,7 +859,7 @@ export function PublicBooking() {
             <img className="client-logo-light" src="/igaspreto.png" alt="" />
             <span className="client-brand-copy">
               <strong>
-                Balneário <em>Ígas</em>
+                Ígas <em>Balneário</em>
               </strong>
               <small>Seu lazer, nossa prioridade</small>
             </span>
@@ -945,7 +945,7 @@ export function PublicBooking() {
             com o <em>melhor conforto</em>
           </h1>
           <p>
-            Descubra o Balneário Ígas e viva experiências inesquecíveis em um
+            Descubra o Ígas Balneário e viva experiências inesquecíveis em um
             ambiente acolhedor e preparado para toda a família.
           </p>
           <div className="client-hero-actions">
@@ -1612,7 +1612,7 @@ export function PublicBooking() {
           <h2>Praia de Ponta de Pedra</h2>
           <i />
           <p className="client-beach-description">
-            A poucos quilômetros do Balneário Ígas, a Praia de Ponta de Pedra é
+            A poucos quilômetros do Ígas Balneário, a Praia de Ponta de Pedra é
             uma ótima opção para completar o passeio, apreciar a paisagem e
             aproveitar momentos de descanso à beira d’água.
           </p>
@@ -1748,6 +1748,19 @@ export function PublicBooking() {
             </header>
             <div className="client-reservation-information-grid">
               <section>
+                <h4>Como funcionamos</h4>
+                <p>
+                  <strong>Espaço exclusivo:</strong> Todo o ambiente é reservado
+                  apenas para o seu grupo.
+                </p>
+                <p>
+                  <strong>Sob reserva:</strong> Não trabalhamos com entrada
+                  aberta ao público.
+                </p>
+                <p>
+                  <strong>Privacidade total:</strong> Aproveite com
+                  tranquilidade, sem dividir o espaço com estranhos.
+                </p>
                 <h4>Como garantir sua reserva?</h4>
                 <p>
                   As reservas devem ser realizadas com antecedência mínima de 48
@@ -1823,7 +1836,7 @@ export function PublicBooking() {
         </div>
         <div className="client-testimonials">
           <p className="client-testimonials-note">
-            Experiências compartilhadas por visitantes do Balneário Ígas.
+            Experiências compartilhadas por visitantes do Ígas Balneário.
           </p>
           <div
             className="client-testimonials-viewport"
@@ -1902,7 +1915,7 @@ export function PublicBooking() {
           <a href="#avaliacoes">Avaliações</a>
         </nav>
         <small>
-          © {new Date().getFullYear()} Balneário Ígas. Todos os direitos
+          © {new Date().getFullYear()} Ígas Balneário. Todos os direitos
           reservados.
         </small>
       </footer>
