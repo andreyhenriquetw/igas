@@ -921,6 +921,12 @@
 .client-checkout-adjacent-warning.is-overnight-blocked > svg {
   color: #ff4d4f;
 }
+.client-checkout-adjacent-warning.is-overnight-blocked strong {
+  font-size: 13px;
+}
+.client-checkout-adjacent-warning.is-overnight-blocked small {
+  font-size: 11px;
+}
 .client-checkout-adjacent-warning > svg {
   flex: 0 0 auto;
 }

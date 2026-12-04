@@ -1326,8 +1326,8 @@ export function PublicBooking() {
                         ? <>
                             {durationDays}{" "}
                             {Number(durationDays) === 1
-                              ? "dia selecionado"
-                              : "dias selecionados"}{" "}
+                              ? "noite selecionada"
+                              : "noites selecionadas"}{" "}
                             · Entrada às {formatTime(selectedMode.defaultStart)}{" "}
                             em {formatShortDateKey(date)} · saída em{" "}
                             {formatShortDateKey(
