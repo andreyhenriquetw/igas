@@ -44,10 +44,6 @@ function formatCurrency(value: number) {
   return currency.format(value);
 }
 
-function formatCount(value: number) {
-  return Math.round(value).toLocaleString("pt-BR");
-}
-
 type SiteVisitorCounts = {
   today: number;
   month: number;
@@ -928,30 +924,25 @@ export function ReportsDashboard() {
                 </span>
               </span>
             </button>
-            <button
-              className="report-kpi report-kpi-cancelled"
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => setDetailCategory("cancelled")}
-            >
+            <article className="report-kpi report-kpi-total">
               <span className="stat-icon">
-                <CircleX size={18} />
+                <CircleDollarSign size={18} />
               </span>
               <span className="stat-content">
-                <span className="stat-label">Cancelamentos</span>
+                <span className="stat-label">Total das reservas</span>
                 <strong>
                   <AnimatedReportValue
-                    key={`${requestKey}:cancelled:${summary.cancelledCount}`}
-                    value={summary.cancelledCount}
-                    format={formatCount}
+                    key={`${requestKey}:total:${summary.activeContractValue}`}
+                    value={summary.activeContractValue}
+                    format={formatCurrency}
+                    precision={2}
                   />
                 </strong>
                 <span className="report-kpi-description">
-                  {formatCurrency(summary.cancelledValue)} em reservas
-                  canceladas
+                  Recebido + saldo a receber
                 </span>
               </span>
-            </button>
+            </article>
           </section>
 
           {detailCategory && detailContent && (
