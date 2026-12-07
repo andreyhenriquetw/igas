@@ -49,7 +49,7 @@ async function showExistingPendingBookings(registration: ServiceWorkerRegistrati
   await registration.showNotification("Há reservas pendentes", {
     body: `Você tem ${result.count} reserva${result.count === 1 ? "" : "s"} aguardando confirmação.`,
     icon: "/igaslink.png",
-    badge: "/igaslink.png",
+    badge: "/push-badge.png",
     tag: "pending-bookings-on-enable",
     data: { url: "/agendamentos" },
   });
