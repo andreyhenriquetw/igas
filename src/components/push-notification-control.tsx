@@ -18,10 +18,6 @@ type PushConfig = {
   publicKey: string | null;
 };
 
-type MobileNotificationOptions = NotificationOptions & {
-  image?: string;
-};
-
 function decodeVapidPublicKey(value: string) {
   const padding = "=".repeat((4 - (value.length % 4)) % 4);
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -50,10 +46,9 @@ async function showExistingPendingBookings(registration: ServiceWorkerRegistrati
   const result = (await response.json()) as { count?: number };
   if (!Number.isInteger(result.count) || (result.count ?? 0) <= 0) return;
 
-  const options: MobileNotificationOptions = {
+  const options: NotificationOptions = {
     body: `Você tem ${result.count} reserva${result.count === 1 ? "" : "s"} aguardando confirmação.`,
     icon: "/igas-pwa-512.png",
-    image: "/igas-pwa-512.png",
     badge: "/push-badge.png",
     tag: "pending-bookings-on-enable",
     data: { url: "/agendamentos" },
