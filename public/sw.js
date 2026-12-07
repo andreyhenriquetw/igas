@@ -11,6 +11,7 @@ self.addEventListener("push", (event) => {
       self.registration.showNotification(payload.title || "Notificação do ÍGAS", {
         body: payload.body || "Há uma atualização nos agendamentos.",
         icon: "/igas-pwa-512.png",
+        image: "/igas-pwa-512.png",
         badge: "/push-badge.png",
         tag: payload.entryId ? `pending-booking-${payload.entryId}` : undefined,
         renotify: Boolean(payload.entryId),
