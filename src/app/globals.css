@@ -8754,7 +8754,8 @@ body {
 @media (max-width: 480px) {
   .reports-main .report-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
+    column-gap: 7px;
+    row-gap: 12px;
   }
   .reports-main .report-kpi {
     min-height: 74px;
@@ -9836,6 +9837,34 @@ body {
     0 9px 17px rgb(49 78 57 / 12%),
     inset 0 1px 0 rgb(255 255 255 / 82%);
   transform: none;
+}
+:root:not([data-theme="dark"]) .reports-main .report-kpi-received,
+:root:not([data-theme="dark"]) .reports-main .report-kpi-outstanding,
+:root:not([data-theme="dark"]) .reports-main .report-kpi-settled {
+  border-color: color-mix(in srgb, var(--report-kpi-depth) 78%, white);
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--report-kpi-depth) 75%, transparent),
+    0 9px 17px rgb(49 78 57 / 12%),
+    inset 0 1px 0 rgb(255 255 255 / 82%);
+}
+:root:not([data-theme="dark"]) .reports-main .report-kpi-received:hover,
+:root:not([data-theme="dark"]) .reports-main .report-kpi-outstanding:hover,
+:root:not([data-theme="dark"]) .reports-main .report-kpi-settled:hover {
+  border-color: color-mix(in srgb, var(--report-kpi-depth) 85%, white);
+  box-shadow:
+    0 5px 0 color-mix(in srgb, var(--report-kpi-depth) 78%, transparent),
+    0 13px 22px rgb(49 78 57 / 16%),
+    inset 0 1px 0 rgb(255 255 255 / 88%);
+  transform: translateY(-2px);
+}
+:root:not([data-theme="dark"]) .reports-main .report-kpi-received:active,
+:root:not([data-theme="dark"]) .reports-main .report-kpi-outstanding:active,
+:root:not([data-theme="dark"]) .reports-main .report-kpi-settled:active {
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--report-kpi-depth) 75%, transparent),
+    0 3px 7px rgb(49 78 57 / 10%),
+    inset 0 2px 4px rgb(49 78 57 / 8%);
+  transform: translateY(3px);
 }
 :root[data-theme="dark"] .reports-main .report-kpi-total:hover,
 :root[data-theme="dark"] .reports-main .report-kpi-total:active {

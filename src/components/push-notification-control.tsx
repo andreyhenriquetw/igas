@@ -62,6 +62,13 @@ export function PushNotificationControl() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    if (!message) return;
+
+    const timeout = window.setTimeout(() => setMessage(""), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [message]);
+
+  useEffect(() => {
     let active = true;
 
     const checkSupport = async () => {
