@@ -4,6 +4,7 @@ import { EntryKind, EntryStatus, UserRole } from "@/generated/prisma/client";
 import { activeStatuses } from "@/lib/entries";
 import { getPrisma } from "@/lib/prisma";
 import { getOvernightDurationMinutes, OVERNIGHT_MAX_NIGHTS } from "@/lib/overnight";
+import { sendPendingBookingPush } from "@/lib/push-notifications";
 import { localDateTimeToUtc, localDayBoundaryToUtc } from "@/lib/time";
 
 const publicBookingSchema = z.object({
@@ -172,6 +173,7 @@ export async function POST(request: Request) {
       createdById: owner.id,
     },
   });
+  await sendPendingBookingPush(entry.id);
 
   return NextResponse.json(
     { entryId: entry.id, message: "Agendamento solicitado com sucesso." },

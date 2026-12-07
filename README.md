@@ -17,6 +17,15 @@ Aplicação mobile-first para administrar reservas, bloqueios, pagamentos e cont
 
 O arquivo `.env.local` não deve ser compartilhado nem enviado ao Git.
 
+## Notificações de reservas no celular
+
+1. Gere um par de chaves VAPID com `npx web-push generate-vapid-keys`. Faça isso uma única vez e mantenha as mesmas chaves em todos os ambientes.
+2. Configure `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY` e `WEB_PUSH_SUBJECT` no `.env.local` e nas variáveis do ambiente de produção. Use o endereço de contato do responsável em `WEB_PUSH_SUBJECT`, por exemplo `mailto:contato@exemplo.com`. Nunca publique a chave privada.
+3. Aplique a migração do banco com `npm run db:migrate` e reinicie a aplicação.
+4. Abra o painel pelo endereço HTTPS, entre na sua conta e toque em **Ativar alertas**. Cada aparelho precisa autorizar as notificações individualmente.
+
+O painel envia um alerta sem dados pessoais quando uma reserva fica pendente. No iPhone, use iOS 16.4 ou posterior e adicione o site à Tela de Início antes de ativar os alertas. A exibição de um contador no ícone depende do suporte do navegador e do sistema operacional.
+
 ## Banco e regras
 
 - `prisma/schema.prisma` define usuários, modalidades e entradas da agenda.

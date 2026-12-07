@@ -11935,3 +11935,41 @@ body {
 :root:has(.client-site) {
   scroll-behavior: auto !important;
 }
+
+.push-notification-control {
+  position: relative;
+}
+.push-notification-button span {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.push-notification-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.push-notification-feedback {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(320px, calc(100vw - 24px));
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+@media (max-width: 680px) {
+  .push-notification-button {
+    width: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0;
+  }
+  .push-notification-button span {
+    display: none;
+  }
+}

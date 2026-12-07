@@ -3,6 +3,7 @@ import Image from "next/image";
 import { CalendarDays, CalendarCheck2, ChartNoAxesColumnIncreasing, Settings2, UsersRound } from "lucide-react";
 import { UserRole } from "@/generated/prisma/enums";
 import { PendingBookingBadge } from "@/components/pending-booking-badge";
+import { PushNotificationControl } from "@/components/push-notification-control";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -56,6 +57,7 @@ export function AppHeader({ user, current }: Props) {
           )}
         </nav>
         <div className="account-area">
+          <PushNotificationControl />
           <ThemeToggle />
           <span className="account-name">{user.name}</span>
           <SignOutButton />

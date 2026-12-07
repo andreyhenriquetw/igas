@@ -17,6 +17,22 @@ export function notifyPendingBookingsChanged(delta = -1) {
   window.dispatchEvent(new CustomEvent(PENDING_BOOKINGS_CHANGED_EVENT, { detail: { delta } }));
 }
 
+function updateAppBadge(count: number) {
+  const badgeNavigator = navigator as Navigator & {
+    setAppBadge?: (value?: number) => Promise<void>;
+    clearAppBadge?: () => Promise<void>;
+  };
+  const update =
+    count > 0
+      ? badgeNavigator.setAppBadge?.(count)
+      : badgeNavigator.clearAppBadge?.();
+  if (update) {
+    void update.catch((error: unknown) => {
+      console.warn("Could not update the app icon badge.", error);
+    });
+  }
+}
+
 function fetchPendingCount(force = false) {
   if (!force && cachedCount && cachedCount.expiresAt > Date.now()) {
     return Promise.resolve(cachedCount.count);
@@ -54,6 +70,7 @@ export function PendingBookingBadge({ onCountChange }: Props = {}) {
         const count = await fetchPendingCount(force);
         if (active) {
           setResult({ count });
+          updateAppBadge(count);
           onCountChange?.(count);
         }
       } catch {
@@ -75,6 +92,7 @@ export function PendingBookingBadge({ onCountChange }: Props = {}) {
         const nextCount = Math.max(0, cachedCount.count + delta);
         cachedCount = { count: nextCount, expiresAt: Date.now() + 55_000 };
         setResult({ count: nextCount });
+        updateAppBadge(nextCount);
         onCountChange?.(nextCount);
       }
       void refresh(true);

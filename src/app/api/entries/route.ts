@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth-helpers";
 import { apiError, validationError } from "@/lib/api-error";
 import { activeStatuses, findEntriesForPeriod, serializeEntry } from "@/lib/entries";
 import { getPrisma } from "@/lib/prisma";
+import { sendPendingBookingPush } from "@/lib/push-notifications";
 import { localDateTimeToUtc } from "@/lib/time";
 import { entryInputSchema } from "@/lib/validation";
 
@@ -98,6 +99,12 @@ export async function POST(request: Request) {
       data,
       include: { mode: true },
     });
+    if (
+      parsed.data.kind === "BOOKING" &&
+      parsed.data.status === EntryStatus.PENDING
+    ) {
+      await sendPendingBookingPush(entry.id);
+    }
     return NextResponse.json({ entry: serializeEntry(entry) }, { status: 201 });
   } catch (error) {
     return apiError(error);

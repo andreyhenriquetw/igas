@@ -37,6 +37,7 @@ model User {
   role         UserRole      @default(MANAGER)
   createdAt    DateTime      @default(now()) @db.Timestamptz(3)
   entries      CalendarEntry[]
+  pushSubscriptions WebPushSubscription[]
 }
 
 model ReservationMode {
@@ -105,4 +106,16 @@ model ClientSiteVisitorDay {
 
   @@id([visitorHash, visitedOn])
   @@index([visitedOn])
+}
+
+model WebPushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique @db.Text
+  p256dh    String   @db.VarChar(255)
+  auth      String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
