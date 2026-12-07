@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CircleAlert,
   CircleCheck,
+  MapPin,
   X,
 } from "lucide-react";
 import Image from "next/image";
@@ -34,64 +35,46 @@ type Mode = {
   price: number | null;
 };
 
+type GoogleReview = {
+  name?: string;
+  rating: number;
+  text?: { text?: string };
+  originalText?: { text?: string };
+  relativePublishTimeDescription?: string;
+  authorAttribution?: {
+    displayName?: string;
+    uri?: string;
+  };
+};
+
+type GoogleReviewsData = {
+  rating: number | null;
+  userRatingCount: number;
+  reviews: GoogleReview[];
+  googleMapsUri: string;
+};
+
 const NO_OCCUPIED_PERIODS: Array<{ startsAt: string; endsAt: string }> = [];
 const PUBLIC_CALENDAR_MONTHS_AHEAD = 3;
+const HERO_DESKTOP_VIDEO = "/igasvi3.mp4";
+const GOOGLE_MAPS_REVIEWS_URL =
+  "https://www.google.com/maps/search/?api=1&query=Balne%C3%A1rio%20IGAS&query_place_id=ChIJlc3kMcxRiJIRrPwyCdIn06c";
 const WHATSAPP_CONTACTS = [
   { name: "Denis", phone: "5593991606969", displayPhone: "(93) 99160-6969" },
   { name: "Junior", phone: "5593991293000", displayPhone: "(93) 99129-3000" },
 ];
-const TESTIMONIALS = [
-  {
-    name: "Camila Oliveira",
-    image: "/igas01.png",
-    avatarScale: 1.5,
-    avatarOffsetX: 0,
-    avatarOffsetY: 20,
-    visitType: "Pernoite",
-    rating: 5,
-    text: "Amei o lugar, amei a cachoeira, fica bem pertinho da Praia Ponta de Pedra.",
-  },
-  {
-    name: "Eduardo Martins",
-    image: "/igas02.png",
-    avatarScale: 2.2,
-    avatarOffsetX: 0,
-    avatarOffsetY: 15,
-    visitType: "Lazer",
-    rating: 5,
-    text: "Tenho certeza que nao vao se arrepender, levei minha esposa e meus filhos, eles amaram, e vai ter outra em.",
-  },
-  {
-    name: "Marcelo Ferreira",
-    image: "/igas03.png",
-    avatarScale: 2.2,
-    avatarOffsetX: 0,
-    avatarOffsetY: 12,
-    visitType: "Lazer",
-    rating: 5,
-    text: "A estrutura do balneário convida a relaxar e aproveitar o dia, lugar maravilhoso.",
-  },
-  {
-    name: "Juliana Costa",
-    image: "/igas04.png",
-    avatarScale: 1.5,
-    avatarOffsetX: 0,
-    avatarOffsetY: 15,
-    visitType: "Família",
-    rating: 5,
-    text: "Ambiente maravilhoso, gostei muito. super indico.",
-  },
-  {
-    name: "Ricardo Almeida",
-    image: "/igas05.png",
-    avatarScale: 1.4,
-    avatarOffsetX: 0,
-    avatarOffsetY: 18,
-    visitType: "Pernoite",
-    rating: 5,
-    text: "Natureza e lazer em um só lugar para aproveitar com quem a gente gosta, parabens aos Donos.",
-  },
-];
+
+function playHeroVideo(video: HTMLVideoElement) {
+  void video.play().catch((error: unknown) => {
+    if (
+      error instanceof DOMException &&
+      ["AbortError", "NotAllowedError"].includes(error.name)
+    ) {
+      return;
+    }
+    console.error("Could not autoplay hero video.", error);
+  });
+}
 const GALLERY_ITEMS = [
   {
     type: "video",
@@ -236,6 +219,8 @@ export function PublicBooking() {
     .replaceAll("/", "-");
   const heroBackgroundRef = useRef<HTMLDivElement>(null);
   const heroVideoRef = useRef<HTMLVideoElement>(null);
+  const heroDesktopVideoRef = useRef<HTMLVideoElement>(null);
+  const heroDesktopVideoVisibleRef = useRef(false);
   const reservationRequestButtonRef = useRef<HTMLButtonElement>(null);
   const hasTrackedClientVisit = useRef(false);
   const [modes, setModes] = useState<Mode[]>([]);
@@ -254,6 +239,7 @@ export function PublicBooking() {
   );
   const isGalleryOpen = activeGalleryIndex !== null;
   const galleryCloseButtonRef = useRef<HTMLButtonElement>(null);
+  const googleReviewsSectionRef = useRef<HTMLElement>(null);
   const [whatsappMessage, setWhatsappMessage] = useState("");
   const [availability, setAvailability] = useState<{
     period: string;
@@ -268,9 +254,103 @@ export function PublicBooking() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [googleReviews, setGoogleReviews] =
+    useState<GoogleReviewsData | null>(null);
+  const [googleReviewsRequested, setGoogleReviewsRequested] = useState(false);
+  const [googleReviewsLoading, setGoogleReviewsLoading] = useState(false);
+  const [googleReviewsError, setGoogleReviewsError] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = "dark";
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadGoogleReviews = async () => {
+      setGoogleReviewsRequested(true);
+      setGoogleReviewsLoading(true);
+      try {
+        const response = await fetch("/api/public/google-reviews", {
+          cache: "no-store",
+        });
+        if (!response.ok) {
+          throw new Error(
+            `Google reviews request failed with status ${response.status}.`,
+          );
+        }
+
+        const data = (await response.json()) as GoogleReviewsData;
+        if (active) setGoogleReviews(data);
+      } catch (reviewsError: unknown) {
+        console.warn("Could not load Google reviews:", reviewsError);
+        if (active) setGoogleReviewsError(true);
+      } finally {
+        if (active) setGoogleReviewsLoading(false);
+      }
+    };
+
+    const section = googleReviewsSectionRef.current;
+    if (!section) return;
+
+    if (!("IntersectionObserver" in window)) {
+      void loadGoogleReviews();
+      return () => {
+        active = false;
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        void loadGoogleReviews();
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(section);
+
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const hero = document.querySelector(".client-hero");
+    const video = heroDesktopVideoRef.current;
+    if (!hero || !video) return;
+
+    const desktopViewport = window.matchMedia("(min-width: 769px)");
+    let isHeroInViewport = false;
+    const syncPlayback = () => {
+      heroDesktopVideoVisibleRef.current =
+        desktopViewport.matches && isHeroInViewport;
+
+      if (!heroDesktopVideoVisibleRef.current) {
+        video.pause();
+        return;
+      }
+
+      playHeroVideo(video);
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isHeroInViewport = entry.isIntersecting;
+        syncPlayback();
+      },
+      { threshold: 0 },
+    );
+    observer.observe(hero);
+    desktopViewport.addEventListener("change", syncPlayback);
+
+    return () => {
+      observer.disconnect();
+      desktopViewport.removeEventListener("change", syncPlayback);
+      heroDesktopVideoVisibleRef.current = false;
+      video.pause();
+    };
   }, []);
 
   useEffect(() => {
@@ -924,6 +1004,16 @@ export function PublicBooking() {
 
       <section className="client-hero" id="inicio">
         <div className="client-hero-bg" ref={heroBackgroundRef} />
+        <video
+          ref={heroDesktopVideoRef}
+          className="client-hero-desktop-video"
+          src={HERO_DESKTOP_VIDEO}
+          muted
+          playsInline
+          loop
+          preload="none"
+          aria-hidden="true"
+        />
         <video
           ref={heroVideoRef}
           className="client-hero-mobile-video"
@@ -1828,7 +1918,11 @@ export function PublicBooking() {
         </div>
       </section>
 
-      <section className="client-section client-review" id="avaliacoes">
+      <section
+        className="client-section client-review"
+        id="avaliacoes"
+        ref={googleReviewsSectionRef}
+      >
         <div className="client-section-heading centered">
           <span>Avaliações</span>
           <h2>O que dizem nossos clientes</h2>
@@ -1836,72 +1930,187 @@ export function PublicBooking() {
         </div>
         <div className="client-testimonials">
           <p className="client-testimonials-note">
-            Experiências compartilhadas por visitantes do Ígas Balneário.
+            Avaliações reais dos clientes no Google.
           </p>
-          <div
-            className="client-testimonials-viewport"
-            role="region"
-            aria-label="Depoimentos de clientes"
-            tabIndex={0}
-          >
-            <div className="client-testimonials-track">
-              {[0, 1].map((group) => (
-                <div
-                  className="client-testimonial-group"
-                  key={group}
-                  aria-hidden={group === 1}
-                >
-                  {TESTIMONIALS.map((testimonial, index) => (
-                    <article
-                      className="client-testimonial-card"
-                      key={`${group}-${index}`}
+          {!googleReviewsRequested ? null : googleReviewsLoading ? (
+            <p className="client-google-reviews-message" role="status">
+              Carregando avaliações do Google…
+            </p>
+          ) : googleReviewsError || !googleReviews ? (
+            <div className="client-google-reviews-message" role="status">
+              <p>
+                Não foi possível carregar as avaliações agora. Veja todas no
+                Google Maps.
+              </p>
+              <a
+                href={GOOGLE_MAPS_REVIEWS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Ver avaliações no Google Maps
+              </a>
+            </div>
+          ) : (
+            <>
+              <div className="client-google-review-summary">
+                <div className="client-google-review-score">
+                  <strong>
+                    {googleReviews.rating?.toLocaleString("pt-BR", {
+                      minimumFractionDigits: 1,
+                      maximumFractionDigits: 1,
+                    }) ?? "—"}
+                  </strong>
+                  <div>
+                    <div
+                      className="client-testimonial-stars"
+                      aria-label={
+                        googleReviews.rating
+                          ? `${googleReviews.rating} de 5 estrelas`
+                          : "Sem nota disponível"
+                      }
                     >
-                      <div className="client-testimonial-author">
-                        <span className="client-testimonial-avatar">
-                          <Image
-                            src={testimonial.image}
-                            alt={`Foto de ${testimonial.name}`}
-                            fill
-                            sizes="42px"
-                            style={{
-                              transform: `scale(${testimonial.avatarScale}) translate(${testimonial.avatarOffsetX}%, ${testimonial.avatarOffsetY}%)`,
-                            }}
-                          />
+                      {Array.from({ length: 5 }, (_, star) => (
+                        <span
+                          className={
+                            star < Math.round(googleReviews.rating ?? 0)
+                              ? "active"
+                              : ""
+                          }
+                          key={star}
+                          aria-hidden="true"
+                        >
+                          ★
                         </span>
-                        <div>
-                          <strong>{testimonial.name}</strong>
-                          <small>{testimonial.visitType}</small>
-                        </div>
-                      </div>
-                      <div
-                        className="client-testimonial-stars"
-                        aria-label={`${testimonial.rating} de 5 estrelas`}
+                      ))}
+                    </div>
+                    <small>
+                      {googleReviews.userRatingCount.toLocaleString("pt-BR")}{" "}
+                      avaliações
+                    </small>
+                  </div>
+                </div>
+                <a
+                  href={googleReviews.googleMapsUri || GOOGLE_MAPS_REVIEWS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Ver todas no Google Maps
+                </a>
+              </div>
+              {googleReviews.reviews.length > 0 ? (
+                <div className="client-google-review-grid">
+                  {googleReviews.reviews.map((review, index) => {
+                    const authorName =
+                      review.authorAttribution?.displayName ??
+                      "Cliente do Google";
+                    const reviewText =
+                      review.text?.text ??
+                      review.originalText?.text ??
+                      "Este cliente não deixou um comentário escrito.";
+
+                    return (
+                      <article
+                        className="client-testimonial-card"
+                        key={review.name ?? `${authorName}-${index}`}
                       >
-                        {Array.from({ length: 5 }, (_, star) => (
+                        <div className="client-testimonial-author">
                           <span
-                            className={
-                              star < testimonial.rating ? "active" : ""
-                            }
-                            key={star}
+                            className="client-testimonial-avatar"
                             aria-hidden="true"
                           >
-                            ★
+                            {authorName.charAt(0).toLocaleUpperCase("pt-BR")}
                           </span>
-                        ))}
-                      </div>
-                      <p>“{testimonial.text}”</p>
-                    </article>
-                  ))}
+                          <div>
+                            {review.authorAttribution?.uri ? (
+                              <a
+                                href={review.authorAttribution.uri}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <strong>{authorName}</strong>
+                              </a>
+                            ) : (
+                              <strong>{authorName}</strong>
+                            )}
+                            <small>
+                              {review.relativePublishTimeDescription ??
+                                "Avaliação no Google"}
+                            </small>
+                          </div>
+                        </div>
+                        <div
+                          className="client-testimonial-stars"
+                          aria-label={`${review.rating} de 5 estrelas`}
+                        >
+                          {Array.from({ length: 5 }, (_, star) => (
+                            <span
+                              className={star < review.rating ? "active" : ""}
+                              key={star}
+                              aria-hidden="true"
+                            >
+                              ★
+                            </span>
+                          ))}
+                        </div>
+                        <p>“{reviewText}”</p>
+                      </article>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
-          </div>
+              ) : (
+                <p className="client-google-reviews-message" role="status">
+                  Ainda não há comentários disponíveis para exibir.
+                </p>
+              )}
+              <p className="client-google-attribution">
+                Avaliações fornecidas por{" "}
+                <a
+                  href={googleReviews.googleMapsUri || GOOGLE_MAPS_REVIEWS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Google Maps
+                </a>
+              </p>
+            </>
+          )}
         </div>
         <div className="client-review-share">
           <button type="button" onClick={shareIgasOnWhatsApp}>
             <WhatsAppIcon size={20} />
             Compartilhar o app com amigos
           </button>
+        </div>
+      </section>
+
+      <section className="client-section client-location" id="localizacao">
+        <div className="client-location-content">
+          <div className="client-section-heading">
+            <h2>Localização</h2>
+            <i />
+          </div>
+          <iframe
+            className="client-location-map"
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d5174.24834703398!2d-54.91194645226789!3d-2.4780241358125696!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x928851cc31e4cd95%3A0xa7d327d20932fcac!2sBalne%C3%A1rio%20IGAS!5e0!3m2!1spt-BR!2sbr!4v1796598986881!5m2!1spt-BR!2sbr"
+            title="Localização do Balneário ÍGAS no Google Maps"
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
+          <address>
+            Ramal dos Macacos – Ponta de Pedras
+            <br />
+            Santarém / PA – CEP 68109-000
+          </address>
+          <a
+            className="client-location-directions"
+            href="https://www.google.com/maps/dir/?api=1&destination=-2.4780241358125696%2C-54.91194645226789"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MapPin size={16} aria-hidden="true" />
+            Como chegar
+          </a>
         </div>
       </section>
 
@@ -1913,6 +2122,7 @@ export function PublicBooking() {
           <a href="#galeria">Galeria</a>
           <a href="#modalidades">Modalidades</a>
           <a href="#avaliacoes">Avaliações</a>
+          <a href="#localizacao">Localização</a>
         </nav>
         <small>
           © {new Date().getFullYear()} Ígas Balneário. Todos os direitos

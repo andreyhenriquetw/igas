@@ -415,17 +415,24 @@
 }
 .client-hero-bg {
   position: absolute;
+  z-index: 1;
   inset: 0;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(14, 27, 42, 0.18),
-      rgba(14, 27, 42, 0.58) 55%,
-      rgba(14, 27, 42, 0.97)
-    ),
-    url("https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&w=1800&q=80")
-      center/cover no-repeat;
+  background: linear-gradient(
+    180deg,
+    rgba(14, 27, 42, 0.18),
+    rgba(14, 27, 42, 0.58) 55%,
+    rgba(14, 27, 42, 0.97)
+  );
   transform: scale(1.04);
+}
+.client-hero-desktop-video {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 1;
 }
 .client-hero-mobile-video {
   display: none;
@@ -1541,63 +1548,47 @@
   font-size: 12px;
   text-align: center;
 }
-.client-testimonials-viewport {
-  position: relative;
-  overflow: hidden;
-  scrollbar-width: none;
-  scrollbar-color: transparent transparent;
-  -ms-overflow-style: none;
-}
-.client-testimonials-viewport::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-.client-testimonials-viewport::before,
-.client-testimonials-viewport::after {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  bottom: 0;
-  width: 64px;
-  content: "";
-  pointer-events: none;
-}
-.client-testimonials-viewport::before {
-  left: 0;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--client-primary) 88%, black),
-    transparent
-  );
-}
-.client-testimonials-viewport::after {
-  right: 0;
-  background: linear-gradient(
-    270deg,
-    color-mix(in srgb, var(--client-primary) 88%, black),
-    transparent
-  );
-}
-.client-testimonials-track,
-.client-testimonial-group {
+.client-google-review-summary {
   display: flex;
-  width: max-content;
-}
-.client-site .client-testimonials-track {
-  animation: client-testimonials-scroll 48s linear infinite !important;
-}
-.client-site
-  .client-testimonials-viewport:hover
-  .client-testimonials-track,
-.client-site
-  .client-testimonials-viewport:focus-within
-  .client-testimonials-track {
-  animation-play-state: paused !important;
-}
-.client-testimonial-group {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
-  padding-right: 16px;
+  margin-bottom: 18px;
+  padding: 16px 20px;
+  border: 1px solid var(--client-border);
+  border-radius: 13px;
+  background: var(--client-secondary);
+}
+.client-google-review-score {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.client-google-review-score > strong {
+  color: var(--client-gold-light);
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 36px;
+}
+.client-google-review-score .client-testimonial-stars {
+  margin: 0;
+  font-size: 18px;
+}
+.client-google-review-score small {
+  color: var(--client-muted);
+  font-size: 11px;
+}
+.client-google-review-summary > a,
+.client-google-reviews-message a,
+.client-google-attribution a {
+  color: var(--client-gold-light);
+  font-size: 12px;
+  font-weight: 700;
+}
+.client-google-review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
 }
 .client-testimonial-card {
   width: 330px;
@@ -1606,6 +1597,9 @@
   border: 1px solid var(--client-border);
   border-radius: 13px;
   background: var(--client-secondary);
+}
+.client-google-review-grid .client-testimonial-card {
+  width: 100%;
 }
 .client-testimonial-author {
   display: flex;
@@ -1632,6 +1626,13 @@
   display: grid;
   gap: 3px;
 }
+.client-testimonial-author a {
+  color: inherit;
+  text-decoration: none;
+}
+.client-testimonial-author a:hover {
+  text-decoration: underline;
+}
 .client-testimonial-author strong {
   color: var(--client-text);
   font-size: 13px;
@@ -1657,10 +1658,21 @@
   font-size: 13px;
   line-height: 1.6;
 }
-@keyframes client-testimonials-scroll {
-  to {
-    transform: translateX(-50%);
-  }
+.client-google-reviews-message {
+  padding: 18px;
+  border: 1px solid var(--client-border);
+  border-radius: 12px;
+  color: var(--client-muted);
+  text-align: center;
+}
+.client-google-reviews-message p {
+  margin: 0 0 10px;
+}
+.client-google-attribution {
+  margin: 14px 0 0;
+  color: var(--client-muted);
+  font-size: 11px;
+  text-align: right;
 }
 .client-review-share {
   display: flex;
@@ -1692,6 +1704,56 @@
   background: #20c862;
 }
 .client-review-share button:focus-visible {
+  outline: 3px solid var(--client-gold-light);
+  outline-offset: 3px;
+}
+.client-location {
+  padding: 48px 24px 88px;
+  background: color-mix(in srgb, var(--client-primary) 88%, black);
+}
+.client-location-content {
+  width: min(100%, 720px);
+  margin: 0 auto;
+}
+.client-location .client-section-heading {
+  margin-bottom: 20px;
+}
+.client-location .client-section-heading h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+.client-location .client-section-heading i {
+  width: 78px;
+}
+.client-location-map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 6px;
+}
+.client-location address {
+  margin: 12px 0 8px;
+  color: var(--client-text);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.client-location-directions {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background: var(--client-gold);
+  color: #17202a;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.client-location-directions:focus-visible {
   outline: 3px solid var(--client-gold-light);
   outline-offset: 3px;
 }
@@ -1915,6 +1977,9 @@
   .client-hero-bg {
     display: none;
   }
+  .client-hero-desktop-video {
+    display: none;
+  }
   .client-hero::after {
     content: "";
     position: absolute;
@@ -2078,14 +2143,6 @@
   .client-reservation-information-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .client-testimonials-viewport {
-    overflow-x: auto;
-  }
-  .client-testimonials-track {
-    animation: none;
   }
 }
 @media (max-width: 540px) {
