@@ -15,8 +15,8 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
   },
   icons: {
-    icon: "/igaslink.png",
-    apple: "/apple-touch-icon.png",
+    icon: "/igas-pwa-192.png",
+    apple: "/igas-apple-touch-icon.png",
   },
 };
 
