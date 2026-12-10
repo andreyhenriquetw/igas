@@ -82,7 +82,7 @@ export function BookingsDashboard({ initialEntries }: Props) {
   }
 
   async function copyPublicLink() {
-    const url = "https://igas-puce.vercel.app/reservar";
+    const url = "https://balneario-igas.online/reservar";
     await navigator.clipboard.writeText(url);
     setMessage("Link público copiado.");
   }
