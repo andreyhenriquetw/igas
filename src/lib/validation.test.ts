@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { accountInputSchema, entryInputSchema, entryPatchSchema } from "./validation";
+import {
+  accountInputSchema,
+  entryInputSchema,
+  entryPatchSchema,
+  reservationPricingInputSchema,
+} from "./validation";
 
 const validBooking = {
   kind: "BOOKING",
@@ -53,4 +58,68 @@ test("aceita senhas de 6 caracteres e rejeita as menores", () => {
   const account = { name: "Dendes", email: "dendes@example.com", password: "abc123" };
   assert.equal(accountInputSchema.safeParse(account).success, true);
   assert.equal(accountInputSchema.safeParse({ ...account, password: "abc12" }).success, false);
+});
+
+test("validates all monthly prices and optional weekend overrides", () => {
+  const pricing = {
+    months: Array.from({ length: 12 }, (_, index) => ({
+      month: index + 1,
+      dayUsePrice: 650,
+      overnightNightPrice: 1300,
+    })),
+    weekend: {
+      months: Array.from({ length: 12 }, (_, index) => index + 1),
+      daysOfWeek: [0, 6],
+      dayUsePrice: null,
+      overnightNightPrice: 1800,
+    },
+  };
+
+  assert.equal(reservationPricingInputSchema.safeParse(pricing).success, true);
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      months: pricing.months.map((month, index) =>
+        index === 11 ? { ...month, month: 11 } : month,
+      ),
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      weekend: { ...pricing.weekend, months: [2, 2] },
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      weekend: { ...pricing.weekend, months: [13] },
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      weekend: { ...pricing.weekend, months: [] },
+    }).success,
+    true,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      weekend: { ...pricing.weekend, daysOfWeek: [6, 6] },
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      months: pricing.months.map((month, index) =>
+        index === 0 ? { ...month, dayUsePrice: 650.001 } : month,
+      ),
+    }).success,
+    false,
+  );
 });

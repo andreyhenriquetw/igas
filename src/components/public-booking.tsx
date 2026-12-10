@@ -20,11 +20,14 @@ import {
 import { uppercaseName } from "@/lib/name";
 import {
   getOvernightDurationMinutes,
-  getOvernightPrice,
   OVERNIGHT_CHECKOUT_TIME,
   OVERNIGHT_MAX_NIGHTS,
 } from "@/lib/overnight";
 import { isDateAvailableForMode } from "@/lib/public-availability";
+import {
+  calculateReservationPrice,
+  type ReservationPricing,
+} from "@/lib/reservation-pricing";
 
 type Mode = {
   id: string;
@@ -32,7 +35,6 @@ type Mode = {
   name: string;
   defaultStart: string;
   durationMinutes: number;
-  price: number | null;
 };
 
 const NO_OCCUPIED_PERIODS: Array<{ startsAt: string; endsAt: string }> = [];
@@ -227,21 +229,23 @@ const money = new Intl.NumberFormat("pt-BR", {
   currency: "BRL",
 });
 
-function modePrice(mode: Mode, durationDays = 1) {
-  if (mode.code === "OVERNIGHT") {
-    return money.format(getOvernightPrice(durationDays));
-  }
-  return mode.price !== null
-    ? money.format(mode.price)
-    : mode.durationMinutes >= 1440
-      ? "R$ 1.500"
-      : "R$ 800";
-}
-
-function modeOptionLabel(mode: Mode) {
-  return mode.code === "OVERNIGHT"
-    ? mode.name
-    : `${mode.name} — ${modePrice(mode)}`;
+function modePrice(
+  mode: Mode,
+  pricing: ReservationPricing | null,
+  startDate: string,
+  nights = 1,
+  applyWeekendRate = true,
+) {
+  if (!pricing) return "Consultando preços…";
+  return money.format(
+    calculateReservationPrice(
+      pricing,
+      mode.code === "OVERNIGHT" ? "OVERNIGHT" : "DAY_USE",
+      startDate,
+      mode.code === "OVERNIGHT" ? nights : 1,
+      applyWeekendRate,
+    ),
+  );
 }
 
 export function PublicBooking() {
@@ -255,8 +259,11 @@ export function PublicBooking() {
   const heroDesktopVideoRef = useRef<HTMLVideoElement>(null);
   const heroDesktopVideoVisibleRef = useRef(false);
   const reservationRequestButtonRef = useRef<HTMLButtonElement>(null);
+  const bookingModeRef = useRef<HTMLDivElement>(null);
+  const calendarPromotionTriggerRef = useRef<HTMLDivElement>(null);
   const hasTrackedClientVisit = useRef(false);
   const [modes, setModes] = useState<Mode[]>([]);
+  const [pricing, setPricing] = useState<ReservationPricing | null>(null);
   const [modeId, setModeId] = useState("");
   const [date, setDate] = useState("");
   const [durationDays, setDurationDays] = useState("");
@@ -278,6 +285,9 @@ export function PublicBooking() {
     occupied: Array<{ startsAt: string; endsAt: string }>;
     error: string;
   }>({ period: "", occupied: [], error: "" });
+  const [hasReachedCalendar, setHasReachedCalendar] = useState(false);
+  const [dismissedPromotionKeys, setDismissedPromotionKeys] = useState<string[]>([]);
+  const [modeSelectionPrompt, setModeSelectionPrompt] = useState(false);
   const [guestName, setGuestName] = useState("");
   const [guestContact, setGuestContact] = useState("");
   const [guestCpf, setGuestCpf] = useState("");
@@ -514,6 +524,7 @@ export function PublicBooking() {
           );
         if (active) {
           setModes(result.modes);
+          setPricing(result.pricing);
           setModeId((current) =>
             result.modes.some((mode: Mode) => mode.id === current)
               ? current
@@ -543,9 +554,53 @@ export function PublicBooking() {
     };
   }, [availabilityPeriod, availabilityEnd, availabilityStart]);
 
-  const calendarDays = Array.from(
-    { length: calendarBounds.gridDays },
-    (_, index) => changeKey(calendarBounds.gridStart, index),
+  useEffect(() => {
+    let active = true;
+    const refreshPricing = async () => {
+      try {
+        const response = await fetch("/api/public/bookings", {
+          cache: "no-store",
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error ?? "Não foi possível atualizar os preços.");
+        }
+        if (active) setPricing(result.pricing);
+      } catch (error) {
+        console.error("Falha ao atualizar preços públicos:", error);
+      }
+    };
+
+    const interval = window.setInterval(() => void refreshPricing(), 30_000);
+    window.addEventListener("focus", refreshPricing);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshPricing);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (hasReachedCalendar) return;
+    const calendar = calendarPromotionTriggerRef.current;
+    if (!calendar) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        setHasReachedCalendar(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.15 });
+    observer.observe(calendar);
+    return () => observer.disconnect();
+  }, [hasReachedCalendar]);
+
+  const calendarDays = useMemo(
+    () =>
+      Array.from(
+        { length: calendarBounds.gridDays },
+        (_, index) => changeKey(calendarBounds.gridStart, index),
+      ),
+    [calendarBounds.gridDays, calendarBounds.gridStart],
   );
   const occupied =
     availability.period === availabilityPeriod
@@ -573,15 +628,82 @@ export function PublicBooking() {
     [modes],
   );
   const exampleStartDate = date || today;
+  const pricingDisplayDate = date || calendarMonth;
+  const applyWeekendRate = Boolean(date);
+  const weekendPromotions = (() => {
+    if (!pricing || availabilityLoading || availabilityError) return [];
+
+    const monthNumber = Number(calendarMonth.slice(5, 7));
+    if (!pricing.weekend.months.includes(monthNumber)) return [];
+    const monthlyRate = pricing.months.find((rate) => rate.month === monthNumber);
+    if (!monthlyRate) return [];
+
+    return [
+      {
+        mode: dayUseMode,
+        regularPrice: monthlyRate.dayUsePrice,
+        price: pricing.weekend.dayUsePrice,
+        priceUnit: "",
+      },
+      {
+        mode: overnightMode,
+        regularPrice: monthlyRate.overnightNightPrice,
+        price: pricing.weekend.overnightNightPrice,
+        priceUnit: "por noite",
+      },
+    ].flatMap(({ mode, regularPrice, price, priceUnit }) => {
+      if (!mode || price === null || price >= regularPrice) return [];
+      const availableDates = calendarDays.filter((day) => {
+        if (day.slice(0, 7) !== calendarMonth.slice(0, 7) || day < today) return false;
+        const weekday = new Date(`${day}T12:00:00.000Z`).getUTCDay();
+        return pricing.weekend.daysOfWeek.includes(weekday)
+          && isDateAvailableForMode(day, mode, occupied, 1);
+      });
+      if (availableDates.length === 0) return [];
+
+      const weekdayNames = [...new Set(availableDates.map((day) =>
+        new Intl.DateTimeFormat("pt-BR", {
+          weekday: "long",
+          timeZone: "UTC",
+        }).format(new Date(`${day}T12:00:00.000Z`)),
+      ))];
+      const weekdaySummary = weekdayNames.length > 1
+        ? `${weekdayNames.slice(0, -1).join(", ")} e ${weekdayNames.at(-1)}`
+        : weekdayNames[0];
+      const visibleDates = availableDates.slice(0, 4).map((day) => day.slice(-2));
+      const remainingDates = availableDates.length - visibleDates.length;
+      const datesSummary = `${visibleDates.join(", ")}${remainingDates > 0 ? ` e mais ${remainingDates}` : ""}`;
+
+      return [{
+        modeCode: mode.code,
+        modeName: mode.name,
+        regularPrice,
+        price,
+        priceUnit,
+        weekdaySummary,
+        datesSummary,
+      }];
+    });
+  })();
+  const showWeekendPromotion = Boolean(
+    weekendPromotions.length > 0
+    && hasReachedCalendar
+    && !dismissedPromotionKeys.includes(calendarMonth),
+  );
   const exampleNights = durationDays ? Number(durationDays) : 3;
-  const overnightTotal = durationDays
-    ? getOvernightPrice(Number(durationDays))
+  const overnightTotal = durationDays && pricing
+    ? calculateReservationPrice(
+        pricing,
+        "OVERNIGHT",
+        exampleStartDate,
+        Number(durationDays),
+      )
     : null;
   const overnightDeposit =
     overnightTotal === null ? null : money.format(overnightTotal / 2);
   const stayNightsSummary =
     selectedMode?.code === "OVERNIGHT" && durationDays
-      ? `${durationDays} ${Number(durationDays) === 1 ? "noite" : "noites"} — ${money.format(getOvernightPrice(Number(durationDays)))}`
+      ? `${durationDays} ${Number(durationDays) === 1 ? "noite" : "noites"} — ${modePrice(selectedMode, pricing, exampleStartDate, Number(durationDays))}`
       : `Marque de 1 a ${OVERNIGHT_MAX_NIGHTS} datas consecutivas no calendário`;
   const selectedDateSummary = date
     ? selectedMode?.code === "OVERNIGHT" && durationDays
@@ -654,7 +776,7 @@ export function PublicBooking() {
         `📞 Telefone ou WhatsApp: ${guestContact.trim()}`,
         `🪪 CPF: ${guestCpf.trim()}`,
         `🏡 Modalidade: ${selectedMode.name}`,
-        `💰 Valor: ${modePrice(selectedMode, overnightDays)}`,
+        `💰 Valor: ${modePrice(selectedMode, pricing, date, overnightDays)}`,
         ...(selectedMode.code === "OVERNIGHT"
           ? [
               `📅 Check-in: ${formatDateKey(date)} às ${selectedMode.defaultStart}`,
@@ -759,11 +881,24 @@ export function PublicBooking() {
       date && date >= nextAvailabilityStart && date < nextAvailabilityEnd,
     );
     setCalendarMonth(nextMonthKey);
+    setDismissedPromotionKeys([]);
     setBlockedOvernightSelectionDate("");
     if (!keepCheckIn) clearStaySelection();
   }
 
   function selectCalendarDate(day: string) {
+    if (!selectedMode) {
+      setModeSelectionPrompt(true);
+      bookingModeRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+      bookingModeRef.current
+        ?.querySelector<HTMLInputElement>('input[type="radio"]')
+        ?.focus({ preventScroll: true });
+      return;
+    }
+
     setBlockedOvernightSelectionDate("");
     if (date && day === date) {
       clearStaySelection();
@@ -820,9 +955,14 @@ export function PublicBooking() {
   function selectMode(nextModeId: string) {
     const nextMode = modes.find((mode) => mode.id === nextModeId);
     setModeId(nextModeId);
+    setModeSelectionPrompt(false);
     setBlockedOvernightSelectionDate("");
     setDurationDays(nextMode?.code === "OVERNIGHT" && date ? "1" : "");
     setError("");
+    calendarPromotionTriggerRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
   }
 
   function shareIgasOnWhatsApp() {
@@ -1044,9 +1184,11 @@ export function PublicBooking() {
         <div className="client-booking-content" id="reserva">
           <h2>Reserve seu momento</h2>
           <div className="client-calendar-layout">
-            <div className="client-booking-mode">
+            <div className="client-booking-mode" ref={bookingModeRef}>
               <p className="client-mode-instruction" role="status">
-                {selectedMode
+                {modeSelectionPrompt && !selectedMode
+                  ? "Escolha Day Use ou Pernoite para continuar com a data."
+                  : selectedMode
                   ? `${selectedMode.name} selecionada. Agora escolha uma data disponível.`
                   : "Antes de escolher o dia, selecione a modalidade."}
               </p>
@@ -1072,8 +1214,8 @@ export function PublicBooking() {
                         <strong>{mode.name}</strong>
                         <small>
                           {mode.code === "OVERNIGHT"
-                            ? `A partir de ${modePrice(mode, 1)}`
-                            : modePrice(mode)}
+                            ? `A partir de ${modePrice(mode, pricing, pricingDisplayDate, 1, applyWeekendRate)}`
+                            : modePrice(mode, pricing, pricingDisplayDate, 1, applyWeekendRate)}
                         </small>
                       </span>
                     </label>
@@ -1085,7 +1227,7 @@ export function PublicBooking() {
                 </p>
               )}
             </div>
-            <div className="client-calendar-panel">
+            <div className="client-calendar-panel" ref={calendarPromotionTriggerRef}>
               <div className="client-calendar-header">
                 <button
                   type="button"
@@ -1105,6 +1247,62 @@ export function PublicBooking() {
                   ›
                 </button>
               </div>
+              {showWeekendPromotion && (
+                <div className="client-calendar-promotion-slot">
+                  <aside
+                    className="client-calendar-promotion"
+                    role="status"
+                    aria-live="polite"
+                    key={calendarMonth}
+                  >
+                    <div className="client-calendar-promotion-heading">
+                      <div>
+                        <span className="client-calendar-promotion-label">OFERTA ESPECIAL</span>
+                        <h4>Tarifas especiais em {calendarMonthLabel}</h4>
+                      </div>
+                      <button
+                        className="client-calendar-promotion-close"
+                        type="button"
+                        aria-label="Fechar ofertas especiais"
+                        onClick={() =>
+                          setDismissedPromotionKeys((current) =>
+                            current.includes(calendarMonth)
+                              ? current
+                              : [...current, calendarMonth],
+                          )
+                        }
+                      >
+                        <X size={17} />
+                      </button>
+                    </div>
+                    <p className="client-calendar-promotion-copy">
+                      Aproveite os dias especiais com disponibilidade neste mês:
+                    </p>
+                    <div className="client-calendar-promotion-offers">
+                      {weekendPromotions.map((promotion) => (
+                        <section
+                          className="client-calendar-promotion-offer"
+                          key={promotion.modeCode}
+                        >
+                          <div className="client-calendar-promotion-offer-heading">
+                            <strong>{promotion.modeName}</strong>
+                            <span>{promotion.weekdaySummary}</span>
+                          </div>
+                          <p className="client-calendar-promotion-price">
+                            <del>{money.format(promotion.regularPrice)}</del>
+                            <span>por</span>
+                            <strong>{money.format(promotion.price)}</strong>
+                            {promotion.priceUnit && <span>{promotion.priceUnit}</span>}
+                          </p>
+                          <p className="client-calendar-promotion-dates">
+                            Datas livres: {promotion.datesSummary} de {calendarMonthLabel}.
+                          </p>
+                        </section>
+                      ))}
+                    </div>
+                  </aside>
+                </div>
+              )}
               <div
                 className={`client-checkout-warning-slot${blockedOvernightSelectionDate ? " is-visible" : ""}`}
                 aria-hidden={!blockedOvernightSelectionDate}
@@ -1307,11 +1505,12 @@ export function PublicBooking() {
                       disabled={
                         !inMonth ||
                         past ||
-                        !selectedMode ||
                         availabilityLoading ||
                         Boolean(availabilityError) ||
-                        (!availableForSelection &&
-                          !overnightUnavailableButDayUseAvailable)
+                        (selectedMode
+                          ? !availableForSelection &&
+                            !overnightUnavailableButDayUseAvailable
+                          : !availableForAnyMode)
                       }
                       aria-label={`${day.slice(-2)}: ${dayLabel}`}
                       aria-pressed={isSelectedStayDay}
@@ -1482,6 +1681,8 @@ export function PublicBooking() {
                     : selectedMode
                       ? modePrice(
                           selectedMode,
+                          pricing,
+                          exampleStartDate,
                           selectedMode.code === "OVERNIGHT"
                             ? Number(durationDays)
                             : 1,
@@ -1756,8 +1957,8 @@ export function PublicBooking() {
                 <p>
                   <strong>
                     {mode.code === "OVERNIGHT"
-                      ? `A partir de ${modePrice(mode)}`
-                      : modePrice(mode)}
+                      ? `A partir de ${modePrice(mode, pricing, pricingDisplayDate, 1, applyWeekendRate)}`
+                      : modePrice(mode, pricing, pricingDisplayDate, 1, applyWeekendRate)}
                   </strong>
                 </p>
                 {mode.code === "DAY_USE" && (
@@ -2052,6 +2253,8 @@ export function PublicBooking() {
                 : selectedMode
                   ? modePrice(
                       selectedMode,
+                      pricing,
+                      exampleStartDate,
                       selectedMode.code === "OVERNIGHT"
                         ? Number(durationDays)
                         : 1,
@@ -2115,7 +2318,9 @@ export function PublicBooking() {
                   >
                     {modes.map((mode) => (
                       <option value={mode.id} key={mode.id}>
-                        {modeOptionLabel(mode)}
+                        {mode.code === "OVERNIGHT"
+                          ? mode.name
+                          : `${mode.name} — ${modePrice(mode, pricing, pricingDisplayDate, 1, applyWeekendRate)}`}
                       </option>
                     ))}
                   </select>

@@ -64,17 +64,17 @@ test("includes the contract cancellation terms for a cancelled reservation", () 
   assert.match(message, /sinal de 50% não é reembolsável/);
 });
 
-test("derives the total and deposit from the selected overnight duration", () => {
+test("does not invent a fixed total for an unpriced overnight reservation", () => {
   const message = buildBookingStatusMessage(
     { ...entry, totalAmount: null, paidAmount: null },
     "confirm",
   );
 
-  assert.match(message, /Valor total: R\$\s?2\.700,00/);
-  assert.match(message, /sinal de 50% \(R\$\s?1\.350,00\)/);
+  assert.match(message, /Valor total: a definir/);
+  assert.match(message, /sinal de 50% do valor total/);
 });
 
-test("derives the Day Use total and half-price deposit from the mode", () => {
+test("does not invent a fixed total for an unpriced Day Use reservation", () => {
   const message = buildBookingStatusMessage(
     {
       ...entry,
@@ -86,8 +86,8 @@ test("derives the Day Use total and half-price deposit from the mode", () => {
     "confirm",
   );
 
-  assert.match(message, /Valor total: R\$\s?800,00/);
-  assert.match(message, /sinal de 50% \(R\$\s?400,00\)/);
+  assert.match(message, /Valor total: a definir/);
+  assert.match(message, /sinal de 50% do valor total/);
 });
 
 test("uses a defined reservation amount instead of a mode estimate", () => {

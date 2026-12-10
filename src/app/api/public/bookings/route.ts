@@ -47,10 +47,17 @@ export async function GET(request: Request) {
   }
 
   const prisma = getPrisma();
-  const modes = await prisma.reservationMode.findMany({
-    where: { active: true },
-    orderBy: { name: "asc" },
-  });
+  const [modes, monthlyRates, weekendRate] = await Promise.all([
+    prisma.reservationMode.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.reservationMonthlyRate.findMany({ orderBy: { month: "asc" } }),
+    prisma.reservationWeekendRate.findUnique({ where: { id: 1 } }),
+  ]);
+  if (monthlyRates.length !== 12 || !weekendRate) {
+    throw new Error("As configurações de preços ainda não foram inicializadas.");
+  }
 
   let occupied: Array<{ startsAt: string; endsAt: string }> = [];
   if (date || (from && to)) {
@@ -94,8 +101,26 @@ export async function GET(request: Request) {
       name: mode.name,
       defaultStart: mode.defaultStart,
       durationMinutes: mode.durationMinutes,
-      price: mode.code === "DAY_USE" ? 800 : mode.code === "OVERNIGHT" ? 1500 : null,
     })),
+    pricing: {
+      months: monthlyRates.map((rate) => ({
+        month: rate.month,
+        dayUsePrice: Number(rate.dayUsePrice),
+        overnightNightPrice: Number(rate.overnightNightPrice),
+      })),
+      weekend: {
+        months: weekendRate.months,
+        daysOfWeek: weekendRate.daysOfWeek,
+        dayUsePrice:
+          weekendRate.dayUsePrice === null
+            ? null
+            : Number(weekendRate.dayUsePrice),
+        overnightNightPrice:
+          weekendRate.overnightNightPrice === null
+            ? null
+            : Number(weekendRate.overnightNightPrice),
+      },
+    },
     occupied,
   });
 }

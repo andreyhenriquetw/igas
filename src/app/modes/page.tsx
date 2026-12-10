@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { AppHeader } from "@/components/app-header";
 import { DashboardPageTransition } from "@/components/dashboard-page-transition";
 import { ModeSettings } from "@/components/mode-settings";
+import type { ReservationPricing } from "@/lib/reservation-pricing";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { getPrisma } from "@/lib/prisma";
 
@@ -10,7 +11,32 @@ export default async function ModesPage() {
   await connection();
   const user = await getAuthenticatedUser();
   if (!user) redirect("/login");
-  const modes = await getPrisma().reservationMode.findMany({ orderBy: { name: "asc" } });
+  const prisma = getPrisma();
+  const [modes, monthlyRates, weekendRate] = await Promise.all([
+    prisma.reservationMode.findMany({ orderBy: { name: "asc" } }),
+    prisma.reservationMonthlyRate.findMany({ orderBy: { month: "asc" } }),
+    prisma.reservationWeekendRate.findUnique({ where: { id: 1 } }),
+  ]);
+  if (monthlyRates.length !== 12 || !weekendRate) {
+    throw new Error("As configurações de preços ainda não foram inicializadas.");
+  }
+  const pricing: ReservationPricing = {
+    months: monthlyRates.map((rate) => ({
+      month: rate.month,
+      dayUsePrice: Number(rate.dayUsePrice),
+      overnightNightPrice: Number(rate.overnightNightPrice),
+    })),
+    weekend: {
+      months: weekendRate.months,
+      daysOfWeek: weekendRate.daysOfWeek,
+      dayUsePrice:
+        weekendRate.dayUsePrice === null ? null : Number(weekendRate.dayUsePrice),
+      overnightNightPrice:
+        weekendRate.overnightNightPrice === null
+          ? null
+          : Number(weekendRate.overnightNightPrice),
+    },
+  };
 
   return (
     <>
@@ -24,7 +50,10 @@ export default async function ModesPage() {
               <p className="muted">Ajuste os horários padrão e ative somente as opções que utiliza.</p>
             </div>
           </section>
-          <ModeSettings initialModes={modes} />
+          <ModeSettings
+            initialModes={modes}
+            initialPricing={pricing}
+          />
         </main>
       </DashboardPageTransition>
     </>

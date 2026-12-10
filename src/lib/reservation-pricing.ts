@@ -1,0 +1,83 @@
+export type MonthlyReservationRate = {
+  month: number;
+  dayUsePrice: number;
+  overnightNightPrice: number;
+};
+
+export type ReservationPricing = {
+  months: MonthlyReservationRate[];
+  weekend: {
+    months: number[];
+    daysOfWeek: number[];
+    dayUsePrice: number | null;
+    overnightNightPrice: number | null;
+  };
+};
+
+export type PricedModeCode = "DAY_USE" | "OVERNIGHT";
+
+function getDateParts(dateKey: string) {
+  const date = new Date(`${dateKey}T12:00:00.000Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)
+    || !Number.isFinite(date.getTime())
+    || date.toISOString().slice(0, 10) !== dateKey
+  ) {
+    throw new RangeError("A data da reserva é inválida.");
+  }
+  return date;
+}
+
+function getNightRate(
+  pricing: ReservationPricing,
+  dateKey: string,
+  mode: PricedModeCode,
+  applyWeekendRate: boolean,
+) {
+  const date = getDateParts(dateKey);
+  const monthRate = pricing.months.find((rate) => rate.month === date.getUTCMonth() + 1);
+  if (!monthRate) {
+    throw new RangeError("Não há tarifa cadastrada para este mês.");
+  }
+
+  const weekendRate =
+    applyWeekendRate
+    && pricing.weekend.months.includes(date.getUTCMonth() + 1)
+    && pricing.weekend.daysOfWeek.includes(date.getUTCDay());
+  if (mode === "DAY_USE") {
+    return weekendRate && pricing.weekend.dayUsePrice !== null
+      ? pricing.weekend.dayUsePrice
+      : monthRate.dayUsePrice;
+  }
+
+  return weekendRate && pricing.weekend.overnightNightPrice !== null
+    ? pricing.weekend.overnightNightPrice
+    : monthRate.overnightNightPrice;
+}
+
+export function calculateReservationPrice(
+  pricing: ReservationPricing,
+  mode: PricedModeCode,
+  startDate: string,
+  nights = 1,
+  applyWeekendRate = true,
+) {
+  if (mode === "DAY_USE") {
+    return getNightRate(pricing, startDate, mode, applyWeekendRate);
+  }
+  if (!Number.isInteger(nights) || nights < 1 || nights > 5) {
+    throw new RangeError("A quantidade de noites deve estar entre 1 e 5.");
+  }
+
+  const start = getDateParts(startDate);
+  return Array.from({ length: nights }, (_, index) => {
+    const night = new Date(start);
+    night.setUTCDate(night.getUTCDate() + index);
+    return getNightRate(
+      pricing,
+      night.toISOString().slice(0, 10),
+      mode,
+      applyWeekendRate,
+    );
+  }).reduce((total, nightRate) => total + nightRate, 0);
+}

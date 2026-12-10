@@ -3,10 +3,6 @@ import {
   formatLocalDateTime,
   getReservationDateKeys,
 } from "@/lib/time";
-import {
-  getOvernightPrice,
-  OVERNIGHT_MAX_NIGHTS,
-} from "@/lib/overnight";
 import type { CalendarEntryDto } from "@/types/calendar";
 
 export type BookingWhatsAppAction = "confirm" | "refuse" | "cancel";
@@ -16,17 +12,10 @@ const money = new Intl.NumberFormat("pt-BR", {
   currency: "BRL",
 });
 
-function getReservationTotal(entry: CalendarEntryDto, nights: number) {
-  if (entry.totalAmount !== null) return Math.round(entry.totalAmount * 100);
-  if (entry.mode?.code === "DAY_USE") return 80_000;
-  if (entry.mode?.code === "OVERNIGHT") {
-    return nights >= 1 && nights <= OVERNIGHT_MAX_NIGHTS
-      ? Math.round(getOvernightPrice(nights) * 100)
-      : null;
-  }
-  if (entry.mode && entry.mode.durationMinutes >= 1440) return 150_000;
-  if (entry.mode) return 80_000;
-  return null;
+function getReservationTotal(entry: CalendarEntryDto) {
+  return entry.totalAmount === null
+    ? null
+    : Math.round(entry.totalAmount * 100);
 }
 
 export function buildBookingStatusMessage(
@@ -41,7 +30,7 @@ export function buildBookingStatusMessage(
   );
   const period = `${formatLocalDateTime(entry.startsAt, "dd/MM/yyyy 'às' HH:mm")} até ${formatLocalDateTime(entry.endsAt, "dd/MM/yyyy 'às' HH:mm")}`;
   const includedDates = dates.map(formatLocalDateKey).join(", ");
-  const totalCents = getReservationTotal(entry, dates.length);
+  const totalCents = getReservationTotal(entry);
   const paidCents = Math.round((entry.paidAmount ?? 0) * 100);
   const dateDescription =
     entry.mode?.code === "OVERNIGHT" ? "Noites incluídas" : "Dias incluídos";

@@ -76,6 +76,43 @@ export const modesInputSchema = z.object({
     }),
 });
 
+const priceAmountSchema = z
+  .number()
+  .finite()
+  .min(0.01, "O preço deve ser maior que zero.")
+  .max(9999999.99, "O preço informado é muito alto.")
+  .refine((value) => Number(value.toFixed(2)) === value, "Use no máximo duas casas decimais.");
+
+export const reservationPricingInputSchema = z.object({
+  months: z
+    .array(
+      z.object({
+        month: z.number().int().min(1).max(12),
+        dayUsePrice: priceAmountSchema,
+        overnightNightPrice: priceAmountSchema,
+      }),
+    )
+    .length(12, "Informe os preços de todos os meses.")
+    .refine(
+      (months) =>
+        [...months.map((month) => month.month)].sort((a, b) => a - b)
+          .every((month, index) => month === index + 1),
+      "Informe cada mês uma única vez.",
+    ),
+  weekend: z.object({
+    months: z
+      .array(z.number().int().min(1).max(12))
+      .max(12)
+      .refine((months) => new Set(months).size === months.length, "Um mês foi selecionado mais de uma vez."),
+    daysOfWeek: z
+      .array(z.number().int().min(0).max(6))
+      .max(7)
+      .refine((days) => new Set(days).size === days.length, "Um dia da semana foi selecionado mais de uma vez."),
+    dayUsePrice: priceAmountSchema.nullable(),
+    overnightNightPrice: priceAmountSchema.nullable(),
+  }),
+});
+
 export const entryPatchSchema = z
   .object({
     status: z.enum(["PENDING", "CONFIRMED", "CANCELLED"]).optional(),
