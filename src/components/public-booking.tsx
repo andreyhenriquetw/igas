@@ -690,18 +690,6 @@ export function PublicBooking() {
     && !dismissedPromotionKeys.includes(calendarMonth),
   );
   function modeDisplayPrice(mode: Mode) {
-    if (date) {
-      const selectedDatePrice = modePrice(mode, pricing, date, 1, true);
-      return mode.code === "OVERNIGHT"
-        ? `A partir de ${selectedDatePrice}`
-        : selectedDatePrice;
-    }
-
-    const promotion = weekendPromotions.find((item) => item.modeCode === mode.code);
-    if (promotion) {
-      return `A partir de ${money.format(promotion.price)}${promotion.priceUnit ? ` ${promotion.priceUnit}` : ""}`;
-    }
-
     const monthlyPrice = modePrice(mode, pricing, pricingDisplayDate, 1, false);
     return mode.code === "OVERNIGHT" ? `A partir de ${monthlyPrice}` : monthlyPrice;
   }
