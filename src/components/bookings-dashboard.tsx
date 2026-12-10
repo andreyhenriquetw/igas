@@ -82,7 +82,7 @@ export function BookingsDashboard({ initialEntries }: Props) {
   }
 
   async function copyPublicLink() {
-    const url = "https://igas-puce.vercel.app/cliente";
+    const url = "https://igas-puce.vercel.app/reservar";
     await navigator.clipboard.writeText(url);
     setMessage("Link público copiado.");
   }

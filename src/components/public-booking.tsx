@@ -826,7 +826,7 @@ export function PublicBooking() {
   }
 
   function shareIgasOnWhatsApp() {
-    const pageUrl = "https://igas-puce.vercel.app/cliente";
+    const pageUrl = "https://igas-puce.vercel.app/reservar";
     const message = `🌿 Conheça o Ígas Balneário!\nConfira os dias disponíveis, nossos preços e planeje sua visita. ✨\n${pageUrl}`;
     const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
     window.open(whatsappUrl, "_blank", "noopener,noreferrer");

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     "Conheça o Ígas Balneário! Confira os dias disponíveis, nossos preços e planeje sua visita.",
   openGraph: {
     type: "website",
-    url: "/cliente",
+    url: "/reservar",
     siteName: "Ígas Balneário",
     title: "Ígas Balneário | Dias disponíveis e preços",
     description:
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
       "Conheça o Ígas Balneário! Confira os dias disponíveis, nossos preços e planeje sua visita.",
     images: ["/igaslink-og.jpg"],
   },
-  manifest: "/cliente-manifest.webmanifest",
+  manifest: "/reservar-manifest.webmanifest",
   appleWebApp: {
     capable: true,
     title: "ÍGAS Clientes",

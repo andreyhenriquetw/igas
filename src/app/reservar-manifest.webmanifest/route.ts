@@ -3,12 +3,12 @@ import { NextResponse } from "next/server";
 export function GET() {
   return NextResponse.json(
     {
-      id: "/cliente",
+      id: "/reservar",
       name: "ÍGAS Clientes",
       short_name: "ÍGAS Clientes",
       description: "Agendamento e informações do Ígas Balneário.",
-      start_url: "/cliente",
-      scope: "/cliente",
+      start_url: "/reservar",
+      scope: "/reservar",
       display: "standalone",
       background_color: "#0b0b24",
       theme_color: "#0b0b24",
