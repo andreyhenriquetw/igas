@@ -627,7 +627,6 @@ export function PublicBooking() {
     () => modes.find((mode) => mode.code === "DAY_USE"),
     [modes],
   );
-  const exampleStartDate = date || today;
   const pricingDisplayDate = date || calendarMonth;
   const applyWeekendRate = Boolean(date);
   const weekendPromotions = (() => {
@@ -690,6 +689,23 @@ export function PublicBooking() {
     && hasReachedCalendar
     && !dismissedPromotionKeys.includes(calendarMonth),
   );
+  function modeDisplayPrice(mode: Mode) {
+    if (date) {
+      const selectedDatePrice = modePrice(mode, pricing, date, 1, true);
+      return mode.code === "OVERNIGHT"
+        ? `A partir de ${selectedDatePrice}`
+        : selectedDatePrice;
+    }
+
+    const promotion = weekendPromotions.find((item) => item.modeCode === mode.code);
+    if (promotion) {
+      return `A partir de ${money.format(promotion.price)}${promotion.priceUnit ? ` ${promotion.priceUnit}` : ""}`;
+    }
+
+    const monthlyPrice = modePrice(mode, pricing, pricingDisplayDate, 1, false);
+    return mode.code === "OVERNIGHT" ? `A partir de ${monthlyPrice}` : monthlyPrice;
+  }
+  const exampleStartDate = date || pricingDisplayDate;
   const exampleNights = durationDays ? Number(durationDays) : 3;
   const overnightTotal = durationDays && pricing
     ? calculateReservationPrice(
@@ -703,7 +719,7 @@ export function PublicBooking() {
     overnightTotal === null ? null : money.format(overnightTotal / 2);
   const stayNightsSummary =
     selectedMode?.code === "OVERNIGHT" && durationDays
-      ? `${durationDays} ${Number(durationDays) === 1 ? "noite" : "noites"} — ${modePrice(selectedMode, pricing, exampleStartDate, Number(durationDays))}`
+      ? `${durationDays} ${Number(durationDays) === 1 ? "noite" : "noites"} — ${modePrice(selectedMode, pricing, exampleStartDate, Number(durationDays), applyWeekendRate)}`
       : `Marque de 1 a ${OVERNIGHT_MAX_NIGHTS} datas consecutivas no calendário`;
   const selectedDateSummary = date
     ? selectedMode?.code === "OVERNIGHT" && durationDays
@@ -1213,9 +1229,7 @@ export function PublicBooking() {
                       <span className="client-mode-choice-copy">
                         <strong>{mode.name}</strong>
                         <small>
-                          {mode.code === "OVERNIGHT"
-                            ? `A partir de ${modePrice(mode, pricing, pricingDisplayDate, 1, applyWeekendRate)}`
-                            : modePrice(mode, pricing, pricingDisplayDate, 1, applyWeekendRate)}
+                          {modeDisplayPrice(mode)}
                         </small>
                       </span>
                     </label>
@@ -1677,7 +1691,7 @@ export function PublicBooking() {
                 <span>Valor da modalidade</span>
                 <strong>
                   {selectedMode?.code === "OVERNIGHT" && !durationDays
-                    ? "Selecione as datas no calendário"
+                    ? `Selecione as datas no calendário${weekendPromotions.find((item) => item.modeCode === selectedMode.code) ? ` · ${modeDisplayPrice(selectedMode)}` : ""}`
                     : selectedMode
                       ? modePrice(
                           selectedMode,
@@ -1686,6 +1700,7 @@ export function PublicBooking() {
                           selectedMode.code === "OVERNIGHT"
                             ? Number(durationDays)
                             : 1,
+                          applyWeekendRate,
                         )
                       : "Selecione uma modalidade"}
                 </strong>
@@ -1956,9 +1971,7 @@ export function PublicBooking() {
                 </h3>
                 <p>
                   <strong>
-                    {mode.code === "OVERNIGHT"
-                      ? `A partir de ${modePrice(mode, pricing, pricingDisplayDate, 1, applyWeekendRate)}`
-                      : modePrice(mode, pricing, pricingDisplayDate, 1, applyWeekendRate)}
+                    {modeDisplayPrice(mode)}
                   </strong>
                 </p>
                 {mode.code === "DAY_USE" && (
@@ -2258,6 +2271,7 @@ export function PublicBooking() {
                       selectedMode.code === "OVERNIGHT"
                         ? Number(durationDays)
                         : 1,
+                      applyWeekendRate,
                     )
                   : ""}
               {" — "}
@@ -2320,7 +2334,7 @@ export function PublicBooking() {
                       <option value={mode.id} key={mode.id}>
                         {mode.code === "OVERNIGHT"
                           ? mode.name
-                          : `${mode.name} — ${modePrice(mode, pricing, pricingDisplayDate, 1, applyWeekendRate)}`}
+                          : `${mode.name} — ${modeDisplayPrice(mode)}`}
                       </option>
                     ))}
                   </select>
