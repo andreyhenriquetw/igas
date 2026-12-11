@@ -784,6 +784,14 @@
   margin: 0;
   color: var(--client-gold-light);
 }
+.client-calendar-promotion-night-prices {
+  display: grid;
+  gap: 5px;
+}
+.client-calendar-promotion-night-prices .client-calendar-promotion-price > span:first-child {
+  min-width: 112px;
+  color: var(--client-muted);
+}
 .client-calendar-promotion-price del {
   color: var(--client-muted);
   font-size: 12px;

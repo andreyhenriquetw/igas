@@ -328,7 +328,7 @@ function PricingSettingsModal({
           <div className="pricing-month-heading" aria-hidden="true">
             <span>Mês</span>
             <span>Day Use</span>
-            <span>Pernoite · por noite</span>
+            <span>Pernoite · 1ª noite</span>
           </div>
           <div className="pricing-month-list">
             {draft.months.map((month) => (
@@ -354,7 +354,7 @@ function PricingSettingsModal({
                   />
                 </label>
                 <label className="pricing-input">
-                  <span className="visually-hidden">{`Pernoite por noite em ${MONTHS[month.month - 1]}`}</span>
+                  <span className="visually-hidden">{`Primeira noite de pernoite em ${MONTHS[month.month - 1]}`}</span>
                   <span aria-hidden="true">R$</span>
                   <input
                     type="text"
@@ -379,7 +379,7 @@ function PricingSettingsModal({
           <section className="pricing-weekend-section" aria-labelledby="pricing-weekend-title">
             <div>
               <h3 id="pricing-weekend-title">Fim de semana</h3>
-              <p>Escolha os meses e dias que terão tarifa especial. Deixe o preço vazio para usar a tarifa mensal.</p>
+              <p>Escolha os meses e dias que terão tarifa especial. No pernoite, o valor definido é para a primeira noite; cada noite adicional usa a tarifa Day Use do respectivo dia.</p>
             </div>
             <div className="pricing-weekend-months">
               <div className="pricing-month-selector-heading">
@@ -493,7 +493,7 @@ function PricingSettingsModal({
                 </span>
               </label>
               <label className="field">
-                <span>Pernoite · preço especial por noite</span>
+                <span>Pernoite · preço especial na 1ª noite</span>
                 <span className="pricing-input">
                   <span aria-hidden="true">R$</span>
                   <input

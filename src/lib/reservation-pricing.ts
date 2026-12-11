@@ -76,7 +76,7 @@ export function calculateReservationPrice(
     return getNightRate(
       pricing,
       night.toISOString().slice(0, 10),
-      mode,
+      index === 0 ? "OVERNIGHT" : "DAY_USE",
       applyWeekendRate,
     );
   }).reduce((total, nightRate) => total + nightRate, 0);

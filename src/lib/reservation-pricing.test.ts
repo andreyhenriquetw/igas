@@ -19,9 +19,20 @@ const pricing: ReservationPricing = {
   },
 };
 
-test("applies the month tariff to day use and to each overnight date", () => {
+test("uses the overnight tariff for the first night and Day Use for each extra night", () => {
   assert.equal(calculateReservationPrice(pricing, "DAY_USE", "2026-02-10"), 650);
-  assert.equal(calculateReservationPrice(pricing, "OVERNIGHT", "2026-02-10", 2), 2600);
+  assert.deepEqual(
+    [1, 2, 3, 4, 5].map((nights) =>
+      calculateReservationPrice(pricing, "OVERNIGHT", "2026-01-10", nights),
+    ),
+    [1500, 2300, 3100, 3900, 4700],
+  );
+  assert.deepEqual(
+    [1, 2, 3, 4, 5].map((nights) =>
+      calculateReservationPrice(pricing, "OVERNIGHT", "2026-02-10", nights),
+    ),
+    [1300, 1950, 2600, 3250, 3900],
+  );
 });
 
 test("uses configurable weekend prices only on selected weekdays", () => {
@@ -36,8 +47,8 @@ test("uses configurable weekend prices only on selected weekdays", () => {
   };
 
   assert.equal(calculateReservationPrice(weekendPricing, "DAY_USE", "2026-02-07"), 900);
-  assert.equal(calculateReservationPrice(weekendPricing, "OVERNIGHT", "2026-02-06", 2), 3400);
-  assert.equal(calculateReservationPrice(weekendPricing, "OVERNIGHT", "2026-02-05", 2), 3000);
+  assert.equal(calculateReservationPrice(weekendPricing, "OVERNIGHT", "2026-02-06", 2), 2600);
+  assert.equal(calculateReservationPrice(weekendPricing, "OVERNIGHT", "2026-02-05", 2), 2200);
   assert.equal(
     calculateReservationPrice(weekendPricing, "DAY_USE", "2026-02-07", 1, false),
     650,
@@ -59,7 +70,25 @@ test("combines month and weekend pricing for overnight stays across dates", () =
     },
   };
 
-  assert.equal(calculateReservationPrice(mixedPricing, "OVERNIGHT", "2026-02-06", 3), 4700);
+  assert.equal(calculateReservationPrice(mixedPricing, "OVERNIGHT", "2026-02-06", 3), 3000);
+});
+
+test("prices extra overnight nights using the month and weekend Day Use rates", () => {
+  const discountPricing: ReservationPricing = {
+    ...pricing,
+    weekend: {
+      months: [2],
+      daysOfWeek: [5, 6],
+      dayUsePrice: 500,
+      overnightNightPrice: 1600,
+    },
+  };
+
+  assert.equal(calculateReservationPrice(discountPricing, "OVERNIGHT", "2026-02-06", 3), 2750);
+});
+
+test("uses each night's own monthly Day Use rate when a stay crosses months", () => {
+  assert.equal(calculateReservationPrice(pricing, "OVERNIGHT", "2027-01-31", 2), 2150);
 });
 
 test("applies weekend promotions only in their configured months", () => {

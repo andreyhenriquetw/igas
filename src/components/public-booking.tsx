@@ -631,34 +631,21 @@ export function PublicBooking() {
   const applyWeekendRate = Boolean(date);
   const weekendPromotions = (() => {
     if (!pricing || availabilityLoading || availabilityError) return [];
+    const configuredPricing = pricing;
 
     const monthNumber = Number(calendarMonth.slice(5, 7));
-    if (!pricing.weekend.months.includes(monthNumber)) return [];
-    const monthlyRate = pricing.months.find((rate) => rate.month === monthNumber);
+    if (!configuredPricing.weekend.months.includes(monthNumber)) return [];
+    const monthlyRate = configuredPricing.months.find((rate) => rate.month === monthNumber);
     if (!monthlyRate) return [];
 
-    return [
-      {
-        mode: dayUseMode,
-        regularPrice: monthlyRate.dayUsePrice,
-        price: pricing.weekend.dayUsePrice,
-        priceUnit: "",
-      },
-      {
-        mode: overnightMode,
-        regularPrice: monthlyRate.overnightNightPrice,
-        price: pricing.weekend.overnightNightPrice,
-        priceUnit: "por noite",
-      },
-    ].flatMap(({ mode, regularPrice, price, priceUnit }) => {
-      if (!mode || price === null || price >= regularPrice) return [];
+    function getAvailablePromotionDates(mode: Mode) {
       const availableDates = calendarDays.filter((day) => {
         if (day.slice(0, 7) !== calendarMonth.slice(0, 7) || day < today) return false;
         const weekday = new Date(`${day}T12:00:00.000Z`).getUTCDay();
-        return pricing.weekend.daysOfWeek.includes(weekday)
+        return configuredPricing.weekend.daysOfWeek.includes(weekday)
           && isDateAvailableForMode(day, mode, occupied, 1);
       });
-      if (availableDates.length === 0) return [];
+      if (availableDates.length === 0) return null;
 
       const weekdayNames = [...new Set(availableDates.map((day) =>
         new Intl.DateTimeFormat("pt-BR", {
@@ -673,16 +660,60 @@ export function PublicBooking() {
       const remainingDates = availableDates.length - visibleDates.length;
       const datesSummary = `${visibleDates.join(", ")}${remainingDates > 0 ? ` e mais ${remainingDates}` : ""}`;
 
-      return [{
-        modeCode: mode.code,
-        modeName: mode.name,
-        regularPrice,
-        price,
-        priceUnit,
+      return {
         weekdaySummary,
         datesSummary,
-      }];
-    });
+      };
+    }
+
+    const promotions = [];
+    if (
+      dayUseMode
+      && configuredPricing.weekend.dayUsePrice !== null
+      && configuredPricing.weekend.dayUsePrice < monthlyRate.dayUsePrice
+    ) {
+      const availability = getAvailablePromotionDates(dayUseMode);
+      if (availability) {
+        promotions.push({
+          modeCode: dayUseMode.code,
+          modeName: dayUseMode.name,
+          type: "DAY_USE" as const,
+          regularPrice: monthlyRate.dayUsePrice,
+          price: configuredPricing.weekend.dayUsePrice,
+          ...availability,
+        });
+      }
+    }
+
+    if (overnightMode) {
+      const firstNightPrice =
+        configuredPricing.weekend.overnightNightPrice ?? monthlyRate.overnightNightPrice;
+      const extraNightPrice =
+        configuredPricing.weekend.dayUsePrice ?? monthlyRate.dayUsePrice;
+      const firstNightDiscount =
+        configuredPricing.weekend.overnightNightPrice !== null
+        && firstNightPrice < monthlyRate.overnightNightPrice;
+      const extraNightDiscount =
+        configuredPricing.weekend.dayUsePrice !== null
+        && extraNightPrice < monthlyRate.dayUsePrice;
+      const availability = getAvailablePromotionDates(overnightMode);
+      if (availability && (firstNightDiscount || extraNightDiscount)) {
+        promotions.push({
+          modeCode: overnightMode.code,
+          modeName: overnightMode.name,
+          type: "OVERNIGHT" as const,
+          firstNightRegularPrice: monthlyRate.overnightNightPrice,
+          firstNightPrice,
+          firstNightDiscount,
+          extraNightRegularPrice: monthlyRate.dayUsePrice,
+          extraNightPrice,
+          extraNightDiscount,
+          ...availability,
+        });
+      }
+    }
+
+    return promotions;
   })();
   const showWeekendPromotion = Boolean(
     weekendPromotions.length > 0
@@ -690,6 +721,16 @@ export function PublicBooking() {
     && !dismissedPromotionKeys.includes(calendarMonth),
   );
   function modeDisplayPrice(mode: Mode) {
+    if (
+      mode.code === "OVERNIGHT"
+      && mode.id === modeId
+      && date
+      && durationDays
+    ) {
+      const nights = Number(durationDays);
+      return `${nights} ${nights === 1 ? "noite" : "noites"} — ${modePrice(mode, pricing, date, nights, true)}`;
+    }
+
     const monthlyPrice = modePrice(mode, pricing, pricingDisplayDate, 1, false);
     return mode.code === "OVERNIGHT" ? `A partir de ${monthlyPrice}` : monthlyPrice;
   }
@@ -1290,12 +1331,31 @@ export function PublicBooking() {
                             <strong>{promotion.modeName}</strong>
                             <span>{promotion.weekdaySummary}</span>
                           </div>
-                          <p className="client-calendar-promotion-price">
-                            <del>{money.format(promotion.regularPrice)}</del>
-                            <span>por</span>
-                            <strong>{money.format(promotion.price)}</strong>
-                            {promotion.priceUnit && <span>{promotion.priceUnit}</span>}
-                          </p>
+                          {promotion.type === "DAY_USE" ? (
+                            <p className="client-calendar-promotion-price">
+                              <del>{money.format(promotion.regularPrice)}</del>
+                              <span>por</span>
+                              <strong>{money.format(promotion.price)}</strong>
+                            </p>
+                          ) : (
+                            <div className="client-calendar-promotion-night-prices">
+                              <p className="client-calendar-promotion-price">
+                                <span>1ª noite:</span>
+                                {promotion.firstNightDiscount && (
+                                  <del>{money.format(promotion.firstNightRegularPrice)}</del>
+                                )}
+                                <strong>{money.format(promotion.firstNightPrice)}</strong>
+                              </p>
+                              <p className="client-calendar-promotion-price">
+                                <span>Noites adicionais:</span>
+                                {promotion.extraNightDiscount && (
+                                  <del>{money.format(promotion.extraNightRegularPrice)}</del>
+                                )}
+                                <strong>{money.format(promotion.extraNightPrice)}</strong>
+                                <span>por noite</span>
+                              </p>
+                            </div>
+                          )}
                           <p className="client-calendar-promotion-dates">
                             Datas livres: {promotion.datesSummary} de {calendarMonthLabel}.
                           </p>
