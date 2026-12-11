@@ -9,9 +9,10 @@ type Props = {
   entry: CalendarEntryDto;
   action: BookingWhatsAppAction;
   onClose: () => void;
+  onSend?: () => void;
 };
 
-function WhatsAppIcon({ size }: { size: number }) {
+export function WhatsAppIcon({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <path
@@ -41,9 +42,14 @@ const actionCopy: Record<
     description:
       "O cancelamento foi registrado. Confira a mensagem abaixo e abra o WhatsApp para informar o cliente.",
   },
+  paid: {
+    title: "Pagamento quitado",
+    description:
+      "O pagamento integral foi registrado. Confira a mensagem de agradecimento e abra o WhatsApp para enviá-la ao cliente.",
+  },
 };
 
-export function BookingWhatsAppDialog({ entry, action, onClose }: Props) {
+export function BookingWhatsAppDialog({ entry, action, onClose, onSend }: Props) {
   const message = buildBookingStatusMessage(entry, action);
   const phoneNumber = toWhatsAppPhoneNumber(entry.guestContact ?? "");
   const copy = actionCopy[action];
@@ -96,6 +102,10 @@ export function BookingWhatsAppDialog({ entry, action, onClose }: Props) {
               href={whatsappUrl}
               target="_blank"
               rel="noreferrer"
+              onClick={() => {
+                onSend?.();
+                onClose();
+              }}
             >
               <WhatsAppIcon size={18} /> Abrir WhatsApp
             </a>

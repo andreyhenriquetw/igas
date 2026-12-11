@@ -26,7 +26,10 @@ export default async function BookingsPage() {
     <>
       <AppHeader user={user} current="bookings" />
       <DashboardPageTransition>
-        <BookingsDashboard initialEntries={entries.map(serializeEntry)} />
+        <BookingsDashboard
+          initialEntries={entries.map(serializeEntry)}
+          storageNamespace={user.id}
+        />
       </DashboardPageTransition>
     </>
   );

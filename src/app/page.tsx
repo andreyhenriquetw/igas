@@ -34,7 +34,7 @@ export default async function HomePage() {
     <>
       <AppHeader user={user} current="calendar" />
       <DashboardPageTransition>
-        <Calendar initialEntries={entries} modes={modes} />
+        <Calendar initialEntries={entries} modes={modes} storageNamespace={user.id} />
       </DashboardPageTransition>
     </>
   );

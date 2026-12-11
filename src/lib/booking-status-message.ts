@@ -5,7 +5,7 @@ import {
 } from "@/lib/time";
 import type { CalendarEntryDto } from "@/types/calendar";
 
-export type BookingWhatsAppAction = "confirm" | "refuse" | "cancel";
+export type BookingWhatsAppAction = "confirm" | "refuse" | "cancel" | "paid";
 
 const money = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -85,6 +85,26 @@ export function buildBookingStatusMessage(
         : []),
       "",
       "Esta solicitação não foi confirmada como reserva. Agradecemos a compreensão.",
+    ].join("\n");
+  }
+
+  if (action === "paid") {
+    const paymentDetails =
+      totalCents === null
+        ? ["Pagamento integral recebido."]
+        : [
+            `Valor total: ${money.format(totalCents / 100)}.`,
+            `Valor recebido: ${money.format(paidCents / 100)}.`,
+            `Saldo restante: ${money.format(Math.max(0, totalCents - paidCents) / 100)}.`,
+          ];
+
+    return [
+      `Olá, ${guestName}! Confirmamos o recebimento do pagamento integral da sua reserva no Ígas Balneário.`,
+      "",
+      ...reservationDetails,
+      ...paymentDetails,
+      "",
+      "Agradecemos por escolher o Ígas Balneário e pela confiança. Ficamos muito felizes em receber você! Se precisar de qualquer coisa, estamos à disposição.",
     ].join("\n");
   }
 

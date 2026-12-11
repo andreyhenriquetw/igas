@@ -36,6 +36,7 @@ import {
   type TouchEvent,
   ViewTransition,
 } from "react";
+import { BookingWhatsAppDialog, WhatsAppIcon } from "@/components/booking-whatsapp-dialog";
 import {
   TIME_ZONE,
   formatLocalDateKey,
@@ -55,6 +56,14 @@ import { changeKey, getWeekStart, monthBounds } from "@/lib/calendar-dates";
 import { uppercaseName } from "@/lib/name";
 import { getPaymentStatus, hasPaidAtLeastHalf } from "@/lib/payment";
 import { toWhatsAppPhoneNumber } from "@/lib/whatsapp";
+import {
+  enqueueBookingPaymentWhatsAppNotice,
+  isBookingPaymentWhatsAppNoticeResolved,
+  readBookingPaymentWhatsAppNotice,
+  readBookingPaymentWhatsAppQueue,
+  setBookingPaymentWhatsAppNoticeResolved,
+  writeBookingPaymentWhatsAppQueue,
+} from "@/lib/booking-whatsapp-queue";
 import type {
   CalendarEntryDto,
   EntryStatus,
@@ -64,6 +73,7 @@ import type {
 type Props = {
   initialEntries: CalendarEntryDto[];
   modes: ReservationModeDto[];
+  storageNamespace: string;
 };
 
 type ViewMode = "month" | "week" | "list";
@@ -178,7 +188,7 @@ function EntryBadges({ entry }: { entry: CalendarEntryDto }) {
   );
 }
 
-export function Calendar({ initialEntries, modes }: Props) {
+export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
   const today = dayKey(new Date());
   const [anchor, setAnchor] = useState(today);
   const initialBounds = monthBounds(today);
@@ -200,6 +210,8 @@ export function Calendar({ initialEntries, modes }: Props) {
   const [contractDraft, setContractDraft] = useState("");
   const [acceptanceBusy, setAcceptanceBusy] = useState(false);
   const [acceptanceLink, setAcceptanceLink] = useState<{ entryId: string; url: string; expiresAt: string } | null>(null);
+  const [paymentNoticeEntryId, setPaymentNoticeEntryId] = useState<string | null>(null);
+  const [activePaymentWhatsAppEntry, setActivePaymentWhatsAppEntry] = useState<CalendarEntryDto | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
@@ -363,8 +375,20 @@ export function Calendar({ initialEntries, modes }: Props) {
 
   function openDetails(entry: CalendarEntryDto) {
     setSelected(entry);
-    setModal("details");
     setError("");
+    try {
+      const hasPendingNotice = readBookingPaymentWhatsAppNotice(storageNamespace, entry.id);
+      const isResolved = isBookingPaymentWhatsAppNoticeResolved(storageNamespace, entry.id);
+      setPaymentNoticeEntryId(hasPendingNotice && !isResolved ? entry.id : null);
+    } catch (queueError) {
+      setPaymentNoticeEntryId(null);
+      setError(
+        queueError instanceof Error
+          ? `Não foi possível recuperar a mensagem de pagamento: ${queueError.message}`
+          : "Não foi possível recuperar a mensagem de pagamento.",
+      );
+    }
+    setModal("details");
   }
 
   function openEdit(entry: CalendarEntryDto) {
@@ -386,6 +410,25 @@ export function Calendar({ initialEntries, modes }: Props) {
     });
     setError("");
     setModal("form");
+  }
+
+  function dismissPaymentNotice(entryId: string) {
+    try {
+      const next = readBookingPaymentWhatsAppQueue(storageNamespace).filter(
+        (notice) => notice.entryId !== entryId || notice.action !== "paid",
+      );
+      writeBookingPaymentWhatsAppQueue(storageNamespace, next);
+      setBookingPaymentWhatsAppNoticeResolved(storageNamespace, entryId, true);
+      setPaymentNoticeEntryId(null);
+    } catch (queueError) {
+      setError(
+        queueError instanceof Error
+          ? `Não foi possível remover a mensagem salva: ${queueError.message}`
+          : "Não foi possível remover a mensagem salva.",
+      );
+    } finally {
+      setPaymentNoticeEntryId(null);
+    }
   }
 
   function changeMode(modeId: string) {
@@ -425,9 +468,53 @@ export function Calendar({ initialEntries, modes }: Props) {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Não foi possível salvar.");
+      const savedEntry = result.entry as CalendarEntryDto;
+      const totalCents = savedEntry.totalAmount === null
+        ? null
+        : Math.round(savedEntry.totalAmount * 100);
+      const paidCents = Math.round((savedEntry.paidAmount ?? 0) * 100);
+      let showPaymentNotice = false;
+      if (
+        editingId
+        && draft.kind === "BOOKING"
+        && totalCents !== null
+        && totalCents > 0
+        && paidCents >= totalCents
+      ) {
+        try {
+          setBookingPaymentWhatsAppNoticeResolved(storageNamespace, savedEntry.id, false);
+          enqueueBookingPaymentWhatsAppNotice(storageNamespace, {
+            entryId: savedEntry.id,
+            action: "paid",
+          });
+          showPaymentNotice = true;
+        } catch (queueError) {
+          showPaymentNotice = true;
+          setError(
+            queueError instanceof Error
+              ? `Reserva salva, mas o aviso não ficará salvo após fechar a tela: ${queueError.message}`
+              : "Reserva salva, mas o aviso não ficará salvo após fechar a tela.",
+          );
+        }
+      } else if (editingId && draft.kind === "BOOKING" && totalCents !== null) {
+        try {
+          setBookingPaymentWhatsAppNoticeResolved(storageNamespace, savedEntry.id, false);
+          showPaymentNotice = readBookingPaymentWhatsAppNotice(
+            storageNamespace,
+            savedEntry.id,
+          );
+        } catch (queueError) {
+          setError(
+            queueError instanceof Error
+              ? `Reserva salva, mas não foi possível atualizar o aviso: ${queueError.message}`
+              : "Reserva salva, mas não foi possível atualizar o aviso.",
+          );
+        }
+      }
       setAcceptanceLink(null);
-      setModal(null);
-      setSelected(result.entry as CalendarEntryDto);
+      setModal(showPaymentNotice ? "details" : null);
+      setSelected(savedEntry);
+      setPaymentNoticeEntryId(showPaymentNotice ? savedEntry.id : null);
       setMessage(editingId ? "Alterações salvas." : "Entrada adicionada à agenda.");
       await refresh();
     } catch (saveError) {
@@ -967,6 +1054,33 @@ export function Calendar({ initialEntries, modes }: Props) {
                   </button>
                 )}
               </div>
+              {paymentNoticeEntryId === selected.id && (
+                <section className="payment-whatsapp-notice" aria-label="Mensagem de pagamento quitado">
+                  <span className="booking-whatsapp-brand-icon" aria-hidden="true">
+                    <WhatsAppIcon size={17} />
+                  </span>
+                  <div className="payment-whatsapp-copy">
+                    <strong>Pagamento quitado</strong>
+                    <span>Envie uma mensagem para agradecer pela preferência.</span>
+                  </div>
+                  <button
+                    className="payment-whatsapp-open"
+                    type="button"
+                    onClick={() => setActivePaymentWhatsAppEntry(selected)}
+                  >
+                    <WhatsAppIcon size={16} /> Abrir WhatsApp
+                  </button>
+                  <button
+                    className="booking-whatsapp-queue-remove"
+                    type="button"
+                    aria-label="Dispensar mensagem de pagamento quitado"
+                    title="Dispensar mensagem"
+                    onClick={() => dismissPaymentNotice(selected.id)}
+                  >
+                    <X size={17} />
+                  </button>
+                </section>
+              )}
               {selected.kind === "BOOKING" && (
                 <div className="acceptance-link-panel">
                   {selected.contractAcceptanceStatus === "ACCEPTED" && !toWhatsAppPhoneNumber(selected.guestContact ?? "") && (
@@ -1136,6 +1250,14 @@ export function Calendar({ initialEntries, modes }: Props) {
             </section>
           )}
         </div>
+      )}
+      {activePaymentWhatsAppEntry && (
+        <BookingWhatsAppDialog
+          entry={activePaymentWhatsAppEntry}
+          action="paid"
+          onClose={() => setActivePaymentWhatsAppEntry(null)}
+          onSend={() => dismissPaymentNotice(activePaymentWhatsAppEntry.id)}
+        />
       )}
     </main>
   );

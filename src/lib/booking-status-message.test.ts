@@ -64,6 +64,19 @@ test("includes the contract cancellation terms for a cancelled reservation", () 
   assert.match(message, /sinal de 50% não é reembolsável/);
 });
 
+test("thanks the guest and confirms the full payment for a settled booking", () => {
+  const message = buildBookingStatusMessage(
+    { ...entry, status: "CONFIRMED", paidAmount: 2700 },
+    "paid",
+  );
+
+  assert.match(message, /recebimento do pagamento integral/);
+  assert.match(message, /Agradecemos por escolher o Ígas Balneário/);
+  assert.match(message, /Valor total: R\$\s?2\.700,00/);
+  assert.match(message, /Valor recebido: R\$\s?2\.700,00/);
+  assert.match(message, /Saldo restante: R\$\s?0,00/);
+});
+
 test("does not invent a fixed total for an unpriced overnight reservation", () => {
   const message = buildBookingStatusMessage(
     { ...entry, totalAmount: null, paidAmount: null },
