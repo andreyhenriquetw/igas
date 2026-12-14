@@ -14,6 +14,13 @@ const money = new Intl.NumberFormat("pt-BR", {
 const landlordName = "Holdernes Carvalho Serrão";
 const landlordCpf = "020.894.192-45";
 
+export type ContractEntryData = Pick<
+  CalendarEntryDto,
+  "guestName" | "guestCpf" | "startsAt" | "endsAt" | "totalAmount" | "paidAmount" | "createdAt"
+> & {
+  mode: Pick<NonNullable<CalendarEntryDto["mode"]>, "name" | "code"> | null;
+};
+
 export type ContractSignatureData = {
   landlordAcceptedAt: string | null;
   tenantAcceptedName: string | null;
@@ -70,25 +77,25 @@ function currencyInWords(value: number): string {
   return `${reaisText} e ${centsText}`;
 }
 
-function reservationDate(entry: CalendarEntryDto): string {
+function reservationDate(entry: ContractEntryData): string {
   return `${formatLocalDateTime(entry.startsAt, "dd/MM/yyyy")} (${formatLocalDateTime(entry.startsAt, "EEEE")})`;
 }
 
-function checkInTime(entry: CalendarEntryDto): string {
+function checkInTime(entry: ContractEntryData): string {
   return formatLocalDateTime(entry.startsAt, "HH'h'");
 }
 
-function checkOutDate(entry: CalendarEntryDto): string {
+function checkOutDate(entry: ContractEntryData): string {
   return `${formatLocalDateTime(entry.endsAt, "dd/MM/yyyy")} (${formatLocalDateTime(entry.endsAt, "EEEE")})`;
 }
 
-function reservationNights(entry: CalendarEntryDto): string {
+function reservationNights(entry: ContractEntryData): string {
   const nights = getReservationDateKeys(entry.startsAt, entry.endsAt, entry.mode?.code)
     .map(formatLocalDateKey);
   return `Noites incluídas (${nights.length}): ${nights.join(", ")}.`;
 }
 
-function paymentClause(entry: CalendarEntryDto): string {
+function paymentClause(entry: ContractEntryData): string {
   const totalCents = Math.round((entry.totalAmount ?? 0) * 100);
   const paidCents = Math.round((entry.paidAmount ?? 0) * 100);
   const deposit = Math.round(totalCents / 2) / 100;
@@ -100,11 +107,11 @@ function paymentClause(entry: CalendarEntryDto): string {
   return `O valor total da locação é de ${money.format(total)} (${currencyInWords(total)}). Para confirmação da reserva, deverá ser pago sinal de 50%, equivalente a ${money.format(deposit)}. Valor já pago: ${money.format(paid)}. O saldo restante de ${money.format(balance)} deverá ser pago no check-in, em ${startDate}.`;
 }
 
-function signatureDate(entry: CalendarEntryDto): string {
+function signatureDate(entry: ContractEntryData): string {
   return `Santarém/PA, ${formatLocalDateTime(entry.createdAt, "d 'de' MMMM 'de' yyyy")}.`;
 }
 
-function signatureColumns(entry: CalendarEntryDto): [string, string, string] {
+function signatureColumns(entry: ContractEntryData): [string, string, string] {
   return [
     `${landlordName}\t${entry.guestName || "[NOME DO LOCATÁRIO]"}`,
     `LOCADOR\tLOCATÁRIO`,
@@ -112,7 +119,7 @@ function signatureColumns(entry: CalendarEntryDto): [string, string, string] {
   ];
 }
 
-export function buildContractText(entry: CalendarEntryDto): string {
+export function buildContractText(entry: ContractEntryData): string {
   const guestName = entry.guestName || "[NOME DO LOCATÁRIO]";
   const guestCpf = entry.guestCpf || "[CPF NÃO INFORMADO]";
   const modality = entry.mode?.name.toLocaleUpperCase("pt-BR") ?? "[MODALIDADE]";
@@ -518,13 +525,15 @@ export function createContractPdf(
   return pdf;
 }
 
-export function downloadContractPdf(
+export async function downloadContractPdf(
   contractText: string,
   guestName: string,
   signatures?: ContractSignatureData,
-): void {
+): Promise<void> {
   const pdf = createContractPdf(contractText, guestName, signatures);
-  pdf.save(`contrato-${contractFilename(guestName)}.pdf`);
+  await pdf.save(`contrato-${contractFilename(guestName)}.pdf`, {
+    returnPromise: true,
+  });
 }
 
 export function downloadAcceptedContractPdf(

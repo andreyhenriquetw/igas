@@ -6,10 +6,13 @@ import {
   ChevronRight,
   CircleAlert,
   CircleCheck,
+  Download,
   MapPin,
   X,
 } from "lucide-react";
 import Image from "next/image";
+import { fromZonedTime } from "date-fns-tz";
+import { buildContractText, downloadContractPdf, type ContractEntryData } from "@/lib/contract";
 import {
   changeKey,
   changeMonthKey,
@@ -23,6 +26,7 @@ import {
   OVERNIGHT_CHECKOUT_TIME,
   OVERNIGHT_MAX_NIGHTS,
 } from "@/lib/overnight";
+import { TIME_ZONE } from "@/lib/time";
 import { isDateAvailableForMode } from "@/lib/public-availability";
 import {
   calculateReservationPrice,
@@ -274,6 +278,10 @@ export function PublicBooking() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
+  const [contractStepOpen, setContractStepOpen] = useState(false);
+  const [contractEntry, setContractEntry] = useState<ContractEntryData | null>(null);
+  const [contractDownloadComplete, setContractDownloadComplete] = useState(false);
+  const [contractDownloadError, setContractDownloadError] = useState("");
   const [activeGalleryIndex, setActiveGalleryIndex] = useState<number | null>(
     null,
   );
@@ -295,7 +303,6 @@ export function PublicBooking() {
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     document.documentElement.dataset.theme = "dark";
@@ -786,12 +793,39 @@ export function PublicBooking() {
       setError("Selecione pelo menos 1 noite para o pernoite.");
       return;
     }
+    if (!pricing) {
+      setError("Aguarde o carregamento dos preços antes de confirmar a solicitação.");
+      return;
+    }
     const overnightDays = durationDays ? Number(durationDays) : 1;
 
     setLoading(true);
     setError("");
-    setSuccess("");
     try {
+      const startsAt = fromZonedTime(
+        `${date}T${selectedMode.defaultStart}`,
+        TIME_ZONE,
+      );
+      const reservationDuration = selectedMode.code === "OVERNIGHT"
+        ? getOvernightDurationMinutes(overnightDays, selectedMode.defaultStart)
+        : selectedMode.durationMinutes;
+      const endsAt = new Date(startsAt.getTime() + reservationDuration * 60_000);
+      const quotedTotal = calculateReservationPrice(
+        pricing,
+        selectedMode.code === "OVERNIGHT" ? "OVERNIGHT" : "DAY_USE",
+        date,
+        selectedMode.code === "OVERNIGHT" ? overnightDays : 1,
+      );
+      const contractDetails: ContractEntryData = {
+        guestName: guestName.trim(),
+        guestCpf: guestCpf.trim(),
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+        totalAmount: quotedTotal,
+        paidAmount: 0,
+        createdAt: new Date().toISOString(),
+        mode: { name: selectedMode.name, code: selectedMode.code },
+      };
       const response = await fetch("/api/public/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -812,6 +846,9 @@ export function PublicBooking() {
         throw new Error(
           result.error ?? "Não foi possível solicitar o agendamento.",
         );
+      setContractEntry(contractDetails);
+      setContractDownloadComplete(false);
+      setContractDownloadError("");
       const message = [
         "Olá, ÍGAS! 👋",
         "",
@@ -835,12 +872,13 @@ export function PublicBooking() {
         `📍 Endereço: ${guestAddress.trim()}`,
         ...(notes.trim() ? [`📝 Observações: ${notes.trim()}`] : []),
         "",
+        "📄 Contrato: vou assinar digitalmente pelo Gov.br Assinador (https://assinador.iti.br/) e anexar o PDF assinado nesta conversa.",
+        "",
         "Aguardo a confirmação. Obrigado(a)! 😊",
       ].join("\n");
       setWhatsappMessage(message);
-      setSuccess(result.message);
       setBookingOpen(false);
-      setSuccessOpen(true);
+      setContractStepOpen(true);
       setGuestName("");
       setGuestContact("");
       setGuestCpf("");
@@ -854,6 +892,30 @@ export function PublicBooking() {
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function downloadPublicContract() {
+    if (!contractEntry) {
+      setContractDownloadError("Não foi possível preparar o contrato desta solicitação.");
+      return;
+    }
+    try {
+      await downloadContractPdf(
+        buildContractText(contractEntry),
+        contractEntry.guestName ?? "reserva",
+      );
+      setContractDownloadComplete(true);
+      window.setTimeout(() => {
+        setContractStepOpen(false);
+        setSuccessOpen(true);
+      }, 1800);
+    } catch (downloadError) {
+      setContractDownloadError(
+        downloadError instanceof Error
+          ? `Não foi possível baixar o contrato: ${downloadError.message}`
+          : "Não foi possível baixar o contrato.",
+      );
     }
   }
 
@@ -883,7 +945,6 @@ export function PublicBooking() {
 
   function openBooking() {
     setError("");
-    setSuccess("");
     if (
       !date ||
       !selectedMode ||
@@ -1019,6 +1080,10 @@ export function PublicBooking() {
 
   function returnToClientHome() {
     setSuccessOpen(false);
+    setContractStepOpen(false);
+    setContractEntry(null);
+    setContractDownloadComplete(false);
+    setContractDownloadError("");
     setBookingOpen(false);
     setModeId(modes[0]?.id ?? "");
     setDate("");
@@ -1030,7 +1095,6 @@ export function PublicBooking() {
     setGuestAddress("");
     setNotes("");
     setError("");
-    setSuccess("");
     setWhatsappMessage("");
     setLoading(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2480,6 +2544,46 @@ export function PublicBooking() {
         </div>
       )}
 
+      {contractStepOpen && (
+        <div className="client-contract-overlay" role="dialog" aria-modal="true" aria-labelledby="public-contract-title">
+          <section className="client-contract-card">
+            <span className="client-contract-icon" aria-hidden="true">
+              {contractDownloadComplete ? <CircleCheck size={30} /> : <Download size={30} />}
+            </span>
+            <h2 id="public-contract-title">
+              {contractDownloadComplete ? "Download concluído!" : "Baixe e assine seu contrato"}
+            </h2>
+            <p>
+              Sua solicitação foi registrada. Baixe o contrato em PDF e acesse
+              o serviço oficial{" "}
+              <a href="https://assinador.iti.br/" target="_blank" rel="noreferrer">
+                Gov.br Assinador
+              </a>
+              . Entre com sua conta gov.br, envie o PDF para assinatura digital
+              e depois anexe o documento assinado no WhatsApp para concluir o
+              atendimento.
+            </p>
+            {contractDownloadComplete ? (
+              <p className="client-contract-download-status" role="status" aria-live="polite">
+                <CircleCheck size={17} /> Download concluído. Confira seus arquivos;
+                vamos abrir a etapa de envio em instantes.
+              </p>
+            ) : (
+              <button
+                className="client-modal-submit"
+                type="button"
+                onClick={downloadPublicContract}
+              >
+                <Download size={17} /> Baixar contrato em PDF
+              </button>
+            )}
+            {contractDownloadError && (
+              <p className="client-contract-error" role="alert">{contractDownloadError}</p>
+            )}
+          </section>
+        </div>
+      )}
+
       {successOpen && (
         <div className="client-success-overlay" role="dialog" aria-modal="true">
           <div>
@@ -2491,6 +2595,9 @@ export function PublicBooking() {
             <p>
               Para finalizar sua reserva, escolha com quem deseja enviar as
               últimas informações!
+            </p>
+            <p className="client-contract-whatsapp-note">
+              Anexe à conversa o contrato assinado digitalmente pelo Gov.br Assinador.
             </p>
             <div className="client-whatsapp-contacts">
               {WHATSAPP_CONTACTS.map((contact) => (
