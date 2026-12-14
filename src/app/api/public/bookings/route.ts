@@ -5,7 +5,7 @@ import { activeStatuses } from "@/lib/entries";
 import { getPrisma } from "@/lib/prisma";
 import { getOvernightDurationMinutes, OVERNIGHT_MAX_NIGHTS } from "@/lib/overnight";
 import { sendPendingBookingPush } from "@/lib/push-notifications";
-import { isValidCpf } from "@/lib/cpf";
+import { formatCpf, isValidCpf } from "@/lib/cpf";
 import { localDateTimeToUtc, localDayBoundaryToUtc } from "@/lib/time";
 
 const publicBookingSchema = z.object({
@@ -194,7 +194,7 @@ export async function POST(request: Request) {
       status: EntryStatus.PENDING,
       guestName: parsed.data.guestName,
       guestContact: parsed.data.guestContact,
-      guestCpf: parsed.data.guestCpf || null,
+      guestCpf: formatCpf(parsed.data.guestCpf) || null,
       guestAddress: parsed.data.guestAddress || null,
       modeId: mode.id,
       startsAt,

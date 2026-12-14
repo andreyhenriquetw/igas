@@ -3,6 +3,7 @@
 import { CheckCircle2, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { capitalizeNameInitials } from "@/lib/name";
+import { formatCpf } from "@/lib/cpf";
 import { formatLocalDateTime } from "@/lib/time";
 
 type AcceptanceData = {
@@ -12,15 +13,6 @@ type AcceptanceData = {
   acceptedAt: string | null;
   acceptedName: string | null;
 };
-
-function formatCpf(value: string) {
-  return value
-    .replace(/\D/g, "")
-    .slice(0, 11)
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-}
 
 export function ContractAcceptance({ token }: { token: string }) {
   const [data, setData] = useState<AcceptanceData | null>(null);

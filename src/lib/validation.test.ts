@@ -31,11 +31,19 @@ test("aceita dados cadastrais opcionais e valida o formato do CPF", () => {
   assert.equal(entryInputSchema.safeParse({
     ...validBooking,
     guestCpf: "52998224725",
-  }).success, false);
+  }).success, true);
   assert.equal(entryInputSchema.safeParse({
     ...validBooking,
     guestCpf: "529.982.247-24",
   }).success, false);
+  const legacyDigitsCpf = entryInputSchema.safeParse({
+    ...validBooking,
+    guestCpf: "52998224725",
+  });
+  assert.equal(legacyDigitsCpf.success, true);
+  if (legacyDigitsCpf.success && legacyDigitsCpf.data.kind === "BOOKING") {
+    assert.equal(legacyDigitsCpf.data.guestCpf, "529.982.247-25");
+  }
   assert.equal(entryInputSchema.safeParse(validBooking).success, true);
 });
 

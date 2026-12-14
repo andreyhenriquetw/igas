@@ -26,7 +26,7 @@ import {
   OVERNIGHT_CHECKOUT_TIME,
   OVERNIGHT_MAX_NIGHTS,
 } from "@/lib/overnight";
-import { isValidCpf } from "@/lib/cpf";
+import { formatCpf, isValidCpf } from "@/lib/cpf";
 import { TIME_ZONE } from "@/lib/time";
 import { isDateAvailableForMode } from "@/lib/public-availability";
 import {
@@ -169,10 +169,6 @@ function WhatsAppIcon({ size }: { size: number }) {
       />
     </svg>
   );
-}
-
-function formatCpf(value: string) {
-  return value.replace(/\D/g, "").slice(0, 11);
 }
 
 function endTimeForMode(mode: Mode) {
@@ -836,7 +832,7 @@ export function PublicBooking() {
         body: JSON.stringify({
           guestName,
           guestContact,
-          guestCpf,
+          guestCpf: guestCpf.replace(/\D/g, ""),
           guestAddress,
           modeId,
           date,
@@ -2434,20 +2430,18 @@ export function PublicBooking() {
               </label>
               <div className="public-form-grid">
                 <label>
-                  CPF <span>(somente os 11 números)</span>
+                  CPF
                   <input
-                    type="tel"
+                    type="text"
                     value={guestCpf}
                     onChange={(event) =>
                       setGuestCpf(formatCpf(event.target.value))
                     }
-                    placeholder="00000000000"
+                    placeholder="000.000.000-00"
                     required
                     inputMode="numeric"
-                    pattern="[0-9]{11}"
-                    maxLength={11}
-                    minLength={11}
-                    title="Digite os 11 números do CPF, sem pontos ou traços."
+                    maxLength={14}
+                    title="Digite os 11 números do CPF."
                   />
                 </label>
                 <label>

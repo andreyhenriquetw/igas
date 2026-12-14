@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { capitalizeNameInitials } from "./name";
-import { isValidCpf } from "./cpf";
+import { formatCpf, isValidCpf } from "./cpf";
 
 const localDateTime = z
   .string()
@@ -24,12 +24,13 @@ const bookingSchema = z
       .string()
       .trim()
       .max(14)
-      .refine((value) => !value || /^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(value), {
-        message: "Informe o CPF no formato 000.000.000-00.",
+      .refine((value) => !value || /^\d{11}$|^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(value), {
+        message: "Informe os 11 dígitos do CPF.",
       })
       .refine((value) => !value || isValidCpf(value), {
         message: "Informe um CPF válido.",
       })
+      .transform((value) => value ? formatCpf(value) : value)
       .optional()
       .default(""),
     guestAddress: z.string().trim().max(300).optional().default(""),

@@ -54,6 +54,7 @@ import { ReservationDetailsDialog } from "@/components/calendar/reservation-deta
 import { PendingBookingBadge } from "@/components/pending-booking-badge";
 import { changeKey, getWeekStart, monthBounds } from "@/lib/calendar-dates";
 import { uppercaseName } from "@/lib/name";
+import { formatCpf } from "@/lib/cpf";
 import { getPaymentStatus, hasPaidAtLeastHalf } from "@/lib/payment";
 import { toWhatsAppPhoneNumber } from "@/lib/whatsapp";
 import {
@@ -107,15 +108,6 @@ function dayKey(date: Date) {
 
 function keyDate(key: string) {
   return new Date(`${key}T12:00:00.000Z`);
-}
-
-function formatCpf(value: string) {
-  return value
-    .replace(/\D/g, "")
-    .slice(0, 11)
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
 }
 
 function changeMonth(key: string, months: number) {
@@ -398,7 +390,7 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
       kind: entry.kind,
       guestName: entry.guestName ?? "",
       guestContact: entry.guestContact ?? "",
-      guestCpf: entry.guestCpf ?? "",
+      guestCpf: formatCpf(entry.guestCpf ?? ""),
       guestAddress: entry.guestAddress ?? "",
       modeId: entry.modeId ?? "",
       startsAt: formatLocalDateTime(entry.startsAt, "yyyy-MM-dd'T'HH:mm"),
