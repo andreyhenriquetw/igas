@@ -5,18 +5,25 @@ import { activeStatuses } from "@/lib/entries";
 import { getPrisma } from "@/lib/prisma";
 import { getOvernightDurationMinutes, OVERNIGHT_MAX_NIGHTS } from "@/lib/overnight";
 import { sendPendingBookingPush } from "@/lib/push-notifications";
+import { isValidCpf } from "@/lib/cpf";
 import { localDateTimeToUtc, localDayBoundaryToUtc } from "@/lib/time";
 
 const publicBookingSchema = z.object({
   guestName: z.string().trim().min(1, "Informe seu nome.").max(120).transform((value) => value.toLocaleUpperCase("pt-BR")),
-  guestContact: z.string().trim().min(1, "Informe seu telefone ou contato.").max(160),
+  guestContact: z
+    .string()
+    .trim()
+    .min(10, "Informe o telefone com DDD, usando apenas números.")
+    .max(11, "O telefone deve ter 10 ou 11 números.")
+    .regex(/^\d{10,11}$/, "O telefone deve conter apenas números e incluir o DDD."),
   guestCpf: z
     .string()
     .trim()
     .min(1, "Informe seu CPF.")
-    .max(14)
-    .refine((value) => /^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(value), {
-      message: "Informe o CPF no formato 000.000.000-00.",
+    .length(11, "O CPF deve ter 11 números, sem pontos ou traços.")
+    .regex(/^\d{11}$/, "O CPF deve conter apenas números.")
+    .refine(isValidCpf, {
+      message: "Informe um CPF válido.",
     }),
   guestAddress: z.string().trim().min(1, "Informe seu endereço.").max(300),
   modeId: z.string().min(1, "Selecione uma modalidade."),

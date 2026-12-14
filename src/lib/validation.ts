@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { capitalizeNameInitials } from "./name";
+import { isValidCpf } from "./cpf";
 
 const localDateTime = z
   .string()
@@ -25,6 +26,9 @@ const bookingSchema = z
       .max(14)
       .refine((value) => !value || /^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(value), {
         message: "Informe o CPF no formato 000.000.000-00.",
+      })
+      .refine((value) => !value || isValidCpf(value), {
+        message: "Informe um CPF válido.",
       })
       .optional()
       .default(""),

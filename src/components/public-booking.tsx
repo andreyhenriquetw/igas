@@ -26,6 +26,7 @@ import {
   OVERNIGHT_CHECKOUT_TIME,
   OVERNIGHT_MAX_NIGHTS,
 } from "@/lib/overnight";
+import { isValidCpf } from "@/lib/cpf";
 import { TIME_ZONE } from "@/lib/time";
 import { isDateAvailableForMode } from "@/lib/public-availability";
 import {
@@ -171,12 +172,7 @@ function WhatsAppIcon({ size }: { size: number }) {
 }
 
 function formatCpf(value: string) {
-  return value
-    .replace(/\D/g, "")
-    .slice(0, 11)
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  return value.replace(/\D/g, "").slice(0, 11);
 }
 
 function endTimeForMode(mode: Mode) {
@@ -771,6 +767,14 @@ export function PublicBooking() {
     }
     if (!guestAddress.trim()) {
       setError("Informe seu endereço.");
+      return;
+    }
+    if (!/^\d{10,11}$/.test(guestContact)) {
+      setError("Informe um telefone com DDD, usando apenas números.");
+      return;
+    }
+    if (!isValidCpf(guestCpf)) {
+      setError("Informe um CPF válido com 11 números.");
       return;
     }
     if (conflict) {
@@ -2413,26 +2417,37 @@ export function PublicBooking() {
                 />
               </label>
               <label>
-                Telefone ou WhatsApp
+                Telefone ou WhatsApp <span>(somente números com DDD)</span>
                 <input
+                  type="tel"
                   value={guestContact}
-                  onChange={(event) => setGuestContact(event.target.value)}
+                  onChange={(event) =>
+                    setGuestContact(event.target.value.replace(/\D/g, "").slice(0, 11))
+                  }
+                  inputMode="numeric"
+                  pattern="[0-9]{10,11}"
                   required
-                  maxLength={160}
+                  maxLength={11}
+                  minLength={10}
+                  title="Digite apenas os 10 ou 11 números do telefone, incluindo o DDD."
                 />
               </label>
               <div className="public-form-grid">
                 <label>
-                  CPF
+                  CPF <span>(somente os 11 números)</span>
                   <input
+                    type="tel"
                     value={guestCpf}
                     onChange={(event) =>
                       setGuestCpf(formatCpf(event.target.value))
                     }
-                    placeholder="000.000.000-00"
+                    placeholder="00000000000"
                     required
                     inputMode="numeric"
-                    maxLength={14}
+                    pattern="[0-9]{11}"
+                    maxLength={11}
+                    minLength={11}
+                    title="Digite os 11 números do CPF, sem pontos ou traços."
                   />
                 </label>
                 <label>

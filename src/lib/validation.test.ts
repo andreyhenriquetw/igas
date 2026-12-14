@@ -32,6 +32,10 @@ test("aceita dados cadastrais opcionais e valida o formato do CPF", () => {
     ...validBooking,
     guestCpf: "52998224725",
   }).success, false);
+  assert.equal(entryInputSchema.safeParse({
+    ...validBooking,
+    guestCpf: "529.982.247-24",
+  }).success, false);
   assert.equal(entryInputSchema.safeParse(validBooking).success, true);
 });
 
