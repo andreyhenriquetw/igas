@@ -610,7 +610,7 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
       if (!response.ok) throw new Error(result.error ?? "Não foi possível carregar o contrato.");
       const contractText = personalizeContractText(result.contractText ?? buildContractText(entry), entry);
       const updatedEntry = result.contractText ? entry : await persistContract(entry, contractText);
-      downloadContractPdf(contractText, entry.guestName ?? "reserva", contractSignatureData(entry));
+      await downloadContractPdf(contractText, entry.guestName ?? "reserva", contractSignatureData(entry));
       setSelected(updatedEntry);
       setEntries((current) => current.map((item) => item.id === updatedEntry.id ? updatedEntry : item));
       setMessage("Contrato baixado em PDF.");

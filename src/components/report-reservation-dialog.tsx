@@ -211,7 +211,7 @@ export function ReportReservationDialog({ entryId, onClose, onSaved }: Props) {
       if (!response.ok) throw new Error(result.error ?? "Não foi possível carregar o contrato.");
       const contractText = personalizeContractText(result.contractText ?? buildContractText(entry), entry);
       const updatedEntry = result.contractText ? entry : await persistContract(contractText);
-      downloadContractPdf(contractText, entry.guestName ?? "reserva", contractSignatureData(entry));
+      await downloadContractPdf(contractText, entry.guestName ?? "reserva", contractSignatureData(entry));
       applyUpdatedEntry(updatedEntry);
       setMessage("Contrato baixado em PDF.");
     } catch (downloadError: unknown) {
