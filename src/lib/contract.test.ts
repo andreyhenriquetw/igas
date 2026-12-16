@@ -18,6 +18,7 @@ const entry: CalendarEntryDto = {
   modeId: "mode-day-use",
   startsAt: "2026-11-20T11:00:00.000Z",
   endsAt: "2026-11-20T23:00:00.000Z",
+  quotedAmount: null,
   totalAmount: 800,
   paidAmount: 400,
   contractStatus: "PENDING",

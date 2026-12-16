@@ -6,6 +6,7 @@ import { getPrisma } from "@/lib/prisma";
 import { getOvernightDurationMinutes, OVERNIGHT_MAX_NIGHTS } from "@/lib/overnight";
 import { sendPendingBookingPush } from "@/lib/push-notifications";
 import { formatCpf, isValidCpf } from "@/lib/cpf";
+import { calculateReservationPrice } from "@/lib/reservation-pricing";
 import { localDateTimeToUtc, localDayBoundaryToUtc } from "@/lib/time";
 
 const publicBookingSchema = z.object({
@@ -160,6 +161,37 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+  const [monthlyRates, weekendRate] = await Promise.all([
+    prisma.reservationMonthlyRate.findMany({ orderBy: { month: "asc" } }),
+    prisma.reservationWeekendRate.findUnique({ where: { id: 1 } }),
+  ]);
+  if (monthlyRates.length !== 12 || !weekendRate) {
+    throw new Error("As configurações de preços ainda não foram inicializadas.");
+  }
+  const quotedAmount = calculateReservationPrice(
+    {
+      months: monthlyRates.map((rate) => ({
+        month: rate.month,
+        dayUsePrice: Number(rate.dayUsePrice),
+        overnightNightPrice: Number(rate.overnightNightPrice),
+      })),
+      weekend: {
+        months: weekendRate.months,
+        daysOfWeek: weekendRate.daysOfWeek,
+        dayUsePrice:
+          weekendRate.dayUsePrice === null
+            ? null
+            : Number(weekendRate.dayUsePrice),
+        overnightNightPrice:
+          weekendRate.overnightNightPrice === null
+            ? null
+            : Number(weekendRate.overnightNightPrice),
+      },
+    },
+    mode.code === "OVERNIGHT" ? "OVERNIGHT" : "DAY_USE",
+    parsed.data.date,
+    durationDays,
+  );
   const durationMinutes = mode.code === "OVERNIGHT"
     ? getOvernightDurationMinutes(durationDays, mode.defaultStart)
     : mode.durationMinutes;
@@ -199,6 +231,7 @@ export async function POST(request: Request) {
       modeId: mode.id,
       startsAt,
       endsAt,
+      quotedAmount,
       totalAmount: null,
       paidAmount: null,
       notes: parsed.data.notes,

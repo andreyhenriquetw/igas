@@ -23,6 +23,7 @@ export type CalendarEntryDto = {
   modeId: string | null;
   startsAt: string;
   endsAt: string;
+  quotedAmount: number | null;
   totalAmount: number | null;
   paidAmount: number | null;
   contractStatus: ContractStatus;

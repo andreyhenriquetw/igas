@@ -14,6 +14,7 @@ const entry: CalendarEntryDto = {
   modeId: "overnight",
   startsAt: "2026-12-02T11:00:00.000Z",
   endsAt: "2026-12-04T23:00:00.000Z",
+  quotedAmount: null,
   totalAmount: 2700,
   paidAmount: 0,
   contractStatus: "PENDING",

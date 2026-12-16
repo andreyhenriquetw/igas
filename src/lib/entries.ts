@@ -19,6 +19,7 @@ export function serializeEntry(
     ...entry,
     startsAt: entry.startsAt.toISOString(),
     endsAt: entry.endsAt.toISOString(),
+    quotedAmount: entry.quotedAmount === null ? null : Number(entry.quotedAmount.toString()),
     totalAmount: entry.totalAmount ? Number(entry.totalAmount.toString()) : null,
     paidAmount: entry.paidAmount ? Number(entry.paidAmount.toString()) : null,
     contractAcceptanceStatus,

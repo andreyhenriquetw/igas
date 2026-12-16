@@ -81,6 +81,7 @@ model CalendarEntry {
   modeId                      String?
   startsAt                    DateTime             @db.Timestamptz(3)
   endsAt                      DateTime             @db.Timestamptz(3)
+  quotedAmount                Decimal?             @db.Decimal(10, 2)
   totalAmount                 Decimal?             @db.Decimal(10, 2)
   paidAmount                  Decimal?             @db.Decimal(10, 2)
   contractStatus              ContractStatus       @default(PENDING)
