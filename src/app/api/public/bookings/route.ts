@@ -44,6 +44,7 @@ export async function GET(request: Request) {
   const date = searchParams.get("date");
   const from = searchParams.get("from");
   const to = searchParams.get("to");
+  const excludeId = searchParams.get("excludeId");
   if (
     (date && (from || to))
     || (date && !isValidDateKey(date))
@@ -89,6 +90,7 @@ export async function GET(request: Request) {
     }
     const entries = await prisma.calendarEntry.findMany({
       where: {
+        ...(excludeId ? { id: { not: excludeId } } : {}),
         status: { in: activeStatuses },
         startsAt: { lt: endsAt },
         endsAt: { gt: startsAt },

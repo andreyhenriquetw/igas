@@ -42,6 +42,7 @@ import {
   formatLocalDateKey,
   formatLocalDateTime,
   getReservationDateKeys,
+  localDateTimeToUtc,
   localDayBoundaryToUtc,
 } from "@/lib/time";
 import {
@@ -56,6 +57,8 @@ import { changeKey, getWeekStart, monthBounds } from "@/lib/calendar-dates";
 import { uppercaseName } from "@/lib/name";
 import { formatCpf } from "@/lib/cpf";
 import { getPaymentStatus, hasPaidAtLeastHalf } from "@/lib/payment";
+import { OVERNIGHT_CHECKOUT_TIME, OVERNIGHT_MAX_NIGHTS } from "@/lib/overnight";
+import { calculateReservationPrice, type ReservationPricing } from "@/lib/reservation-pricing";
 import { toWhatsAppPhoneNumber } from "@/lib/whatsapp";
 import {
   enqueueBookingPaymentWhatsAppNotice,
@@ -108,6 +111,28 @@ function dayKey(date: Date) {
 
 function keyDate(key: string) {
   return new Date(`${key}T12:00:00.000Z`);
+}
+
+function isValidDayKey(key: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+  const date = keyDate(key);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === key;
+}
+
+function isValidDateTimeInput(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return false;
+  return isValidDayKey(value.slice(0, 10));
+}
+
+function addDaysToKey(key: string, days: number) {
+  const date = keyDate(key);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function daysBetweenKeys(start: string, end: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return -1;
+  return Math.round((keyDate(end).getTime() - keyDate(start).getTime()) / 86_400_000);
 }
 
 function changeMonth(key: string, months: number) {
@@ -194,6 +219,9 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
   const [selected, setSelected] = useState<CalendarEntryDto | null>(null);
   const [draft, setDraft] = useState<Draft>(() => newDraft(modes, today));
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [reservationPricing, setReservationPricing] = useState<ReservationPricing | null>(null);
+  const [availabilityCheck, setAvailabilityCheck] = useState<"idle" | "checking" | "available" | "unavailable" | "error">("idle");
+  const lastSuggestedTotal = useRef<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [syncError, setSyncError] = useState("");
@@ -258,6 +286,58 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
     return () => window.clearTimeout(timeout);
   }, [message]);
 
+  useEffect(() => {
+    if (modal !== "form" || draft.kind !== "BOOKING") {
+      return;
+    }
+
+    const startDate = draft.startsAt.slice(0, 10);
+    const endDate = draft.endsAt.slice(0, 10);
+    if (!isValidDateTimeInput(draft.startsAt) || !isValidDateTimeInput(draft.endsAt)) {
+      return;
+    }
+    const startsAt = localDateTimeToUtc(draft.startsAt);
+    const endsAt = localDateTimeToUtc(draft.endsAt);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || startsAt >= endsAt) {
+      return;
+    }
+
+    const rangeEnd = addDaysToKey(endDate, 1);
+    const query = new URLSearchParams({
+      from: startDate,
+      to: rangeEnd,
+    });
+    if (editingId) query.set("excludeId", editingId);
+
+    const controller = new AbortController();
+    fetch(`/api/public/bookings?${query}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const result = await response.json() as {
+          error?: string;
+          occupied?: Array<{ startsAt: string; endsAt: string }>;
+          pricing?: ReservationPricing;
+        };
+        if (!response.ok) throw new Error(result.error ?? "Não foi possível verificar a disponibilidade.");
+        if (!result.pricing || !result.occupied) {
+          throw new Error("A resposta da verificação de disponibilidade está incompleta.");
+        }
+        setReservationPricing(result.pricing);
+        const overlaps = result.occupied.some((period) =>
+          new Date(period.startsAt) < endsAt && new Date(period.endsAt) > startsAt,
+        );
+        setAvailabilityCheck(overlaps ? "unavailable" : "available");
+      })
+      .catch((availabilityError: unknown) => {
+        if (controller.signal.aborted) return;
+        setAvailabilityCheck("error");
+        setError(availabilityError instanceof Error
+          ? availabilityError.message
+          : "Não foi possível verificar a disponibilidade.");
+      });
+
+    return () => controller.abort();
+  }, [draft.endsAt, draft.kind, draft.startsAt, editingId, modal]);
+
   const filtered = useMemo(
     () => entries.filter((entry) => statusFilter === "ALL"
       ? entry.status !== "CANCELLED"
@@ -268,6 +348,33 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
     () => [...filtered].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
     [filtered],
   );
+  const suggestedTotal = useMemo(() => {
+    if (!reservationPricing || draft.kind !== "BOOKING") return null;
+    const mode = modes.find((item) => item.id === draft.modeId);
+    if (!mode) return null;
+    const startDate = draft.startsAt.slice(0, 10);
+    if (!isValidDayKey(startDate)) return null;
+    const nights = mode.code === "OVERNIGHT"
+      ? daysBetweenKeys(startDate, draft.endsAt.slice(0, 10))
+      : 1;
+    if (mode.code === "OVERNIGHT" && (nights < 1 || nights > OVERNIGHT_MAX_NIGHTS)) return null;
+    return calculateReservationPrice(
+      reservationPricing,
+      mode.code === "OVERNIGHT" ? "OVERNIGHT" : "DAY_USE",
+      startDate,
+      mode.code === "OVERNIGHT" ? nights : 1,
+    );
+  }, [draft.endsAt, draft.kind, draft.modeId, draft.startsAt, modes, reservationPricing]);
+
+  useEffect(() => {
+    if (editingId || suggestedTotal === null) return;
+    const formattedTotal = suggestedTotal.toFixed(2);
+    setDraft((current) => {
+      if (current.totalAmount && current.totalAmount !== lastSuggestedTotal.current) return current;
+      lastSuggestedTotal.current = formattedTotal;
+      return { ...current, totalAmount: formattedTotal };
+    });
+  }, [editingId, suggestedTotal]);
 
   function setPeriodToMonth(monthAnchor: string) {
     const bounds = monthBounds(monthAnchor);
@@ -360,6 +467,9 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
   function openNew(day = today, kind: "BOOKING" | "BLOCK" = "BOOKING") {
     setEditingId(null);
     setSelected(null);
+    setReservationPricing(null);
+    setAvailabilityCheck(kind === "BOOKING" ? "checking" : "idle");
+    lastSuggestedTotal.current = null;
     setDraft(newDraft(modes, day, kind));
     setError("");
     setModal("form");
@@ -386,6 +496,9 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
   function openEdit(entry: CalendarEntryDto) {
     setSelected(entry);
     setEditingId(entry.id);
+    setReservationPricing(null);
+    setAvailabilityCheck(entry.kind === "BOOKING" ? "checking" : "idle");
+    lastSuggestedTotal.current = null;
     setDraft({
       kind: entry.kind,
       guestName: entry.guestName ?? "",
@@ -423,21 +536,106 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
     }
   }
 
+  function applySuggestedTotal(nextDraft: Draft, previousTotal: string) {
+    if (editingId || nextDraft.kind !== "BOOKING" || !reservationPricing) return nextDraft;
+    if (previousTotal && previousTotal !== lastSuggestedTotal.current) return nextDraft;
+
+    const mode = modes.find((item) => item.id === nextDraft.modeId);
+    if (!mode) return nextDraft;
+    const startDate = nextDraft.startsAt.slice(0, 10);
+    const endDate = nextDraft.endsAt.slice(0, 10);
+    if (!isValidDayKey(startDate)) return nextDraft;
+    const nights = mode.code === "OVERNIGHT" ? daysBetweenKeys(startDate, endDate) : 1;
+    if (mode.code === "OVERNIGHT" && (nights < 1 || nights > OVERNIGHT_MAX_NIGHTS)) return nextDraft;
+
+    const amount = calculateReservationPrice(
+      reservationPricing,
+      mode.code === "OVERNIGHT" ? "OVERNIGHT" : "DAY_USE",
+      startDate,
+      mode.code === "OVERNIGHT" ? nights : 1,
+    ).toFixed(2);
+    lastSuggestedTotal.current = amount;
+    return { ...nextDraft, totalAmount: amount };
+  }
+
   function changeMode(modeId: string) {
     const mode = modes.find((item) => item.id === modeId);
     const day = draft.startsAt.slice(0, 10) || today;
+    const nights = mode?.code === "OVERNIGHT"
+      ? Math.max(1, daysBetweenKeys(day, draft.endsAt.slice(0, 10)))
+      : 1;
     const next = newDraft(mode ? [mode] : modes, day, "BOOKING");
-    setDraft((current) => ({
-      ...current,
+    setAvailabilityCheck("checking");
+    const nextDraft = {
+      ...draft,
       modeId,
-      startsAt: next.startsAt,
-      endsAt: next.endsAt,
-    }));
+      startsAt: mode?.code === "OVERNIGHT"
+        ? `${day}T${mode.defaultStart}`
+        : next.startsAt,
+      endsAt: mode?.code === "OVERNIGHT"
+        ? `${addDaysToKey(day, nights)}T${OVERNIGHT_CHECKOUT_TIME}`
+        : next.endsAt,
+    };
+    setDraft(applySuggestedTotal(nextDraft, draft.totalAmount));
+  }
+
+  function changeReservationDateTime(field: "startsAt" | "endsAt", value: string) {
+    setError("");
+    const nextStart = field === "startsAt" ? value : draft.startsAt;
+    const nextEnd = field === "endsAt" ? value : draft.endsAt;
+    setAvailabilityCheck(
+      isValidDateTimeInput(nextStart)
+      && isValidDateTimeInput(nextEnd)
+      && localDateTimeToUtc(nextStart) < localDateTimeToUtc(nextEnd)
+        ? "checking"
+        : "idle",
+    );
+    const startsAt = field === "startsAt" ? value : draft.startsAt;
+    const endsAt = field === "endsAt" ? value : draft.endsAt;
+    if (draft.kind !== "BOOKING") {
+      setDraft({ ...draft, startsAt, endsAt });
+      return;
+    }
+
+    const startDate = startsAt.slice(0, 10);
+    const endDate = endsAt.slice(0, 10);
+    let nextDraft = { ...draft, startsAt, endsAt };
+    if (isValidDayKey(startDate) && isValidDayKey(endDate)) {
+      const currentMode = modes.find((mode) => mode.id === draft.modeId);
+      const overnightMode = modes.find((mode) => mode.code === "OVERNIGHT" && mode.active);
+      const dateDifference = daysBetweenKeys(startDate, endDate);
+      const mode = dateDifference > 0 ? overnightMode ?? currentMode : currentMode;
+
+      if (mode?.code === "OVERNIGHT") {
+        const nights = Math.max(1, dateDifference);
+        nextDraft = {
+          ...nextDraft,
+          modeId: mode.id,
+          startsAt: `${startDate}T${mode.defaultStart}`,
+          endsAt: `${addDaysToKey(startDate, nights)}T${OVERNIGHT_CHECKOUT_TIME}`,
+        };
+      }
+    }
+    setDraft(applySuggestedTotal(nextDraft, draft.totalAmount));
   }
 
   async function saveEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (draft.kind === "BOOKING") {
+      const startDate = draft.startsAt.slice(0, 10);
+      const endDate = draft.endsAt.slice(0, 10);
+      const mode = modes.find((item) => item.id === draft.modeId);
+      const nights = daysBetweenKeys(startDate, endDate);
+      if (mode?.code === "OVERNIGHT" && (nights < 1 || nights > OVERNIGHT_MAX_NIGHTS)) {
+        setError(`O pernoite deve ter entre 1 e ${OVERNIGHT_MAX_NIGHTS} noites.`);
+        return;
+      }
+      if (availabilityCheck === "unavailable") {
+        setError("A data selecionada não está disponível. Escolha outro período.");
+        return;
+      }
+    }
     setLoading(true);
     const payload =
       draft.kind === "BOOKING"
@@ -1142,8 +1340,8 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
               </div>
               {!editingId && (
                 <div className="entry-kind-switch">
-                  <button type="button" className={draft.kind === "BOOKING" ? "selected" : ""} onClick={() => setDraft((current) => ({ ...current, kind: "BOOKING" }))}>Reserva</button>
-                  <button type="button" className={draft.kind === "BLOCK" ? "selected" : ""} onClick={() => setDraft((current) => ({ ...current, kind: "BLOCK" }))}>Bloqueio</button>
+                  <button type="button" className={draft.kind === "BOOKING" ? "selected" : ""} onClick={() => { setAvailabilityCheck("checking"); setDraft((current) => ({ ...current, kind: "BOOKING" })); }}>Reserva</button>
+                  <button type="button" className={draft.kind === "BLOCK" ? "selected" : ""} onClick={() => { setAvailabilityCheck("idle"); setDraft((current) => ({ ...current, kind: "BLOCK" })); }}>Bloqueio</button>
                 </div>
               )}
               <form className="form-stack modal-form" onSubmit={saveEntry}>
@@ -1193,15 +1391,28 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
                 <div className="field-row">
                   <label className="field">
                     <span>Entrada</span>
-                    <input type="datetime-local" value={draft.startsAt} onChange={(event) => setDraft({ ...draft, startsAt: event.target.value })} required />
+                    <input type="datetime-local" value={draft.startsAt} onChange={(event) => changeReservationDateTime("startsAt", event.target.value)} required />
                   </label>
                   <label className="field">
                     <span>Saída</span>
-                    <input type="datetime-local" value={draft.endsAt} onChange={(event) => setDraft({ ...draft, endsAt: event.target.value })} required />
+                    <input type="datetime-local" value={draft.endsAt} onChange={(event) => changeReservationDateTime("endsAt", event.target.value)} required />
                   </label>
                 </div>
                 {draft.kind === "BOOKING" && (
                   <>
+                    {availabilityCheck === "unavailable" && (
+                      <p className="form-error" role="alert">A data selecionada não está disponível. Escolha outro período.</p>
+                    )}
+                    {availabilityCheck === "checking" && (
+                      <p className="muted" role="status">Verificando disponibilidade…</p>
+                    )}
+                    {availabilityCheck === "error" && (
+                      <p className="form-error" role="alert">Não foi possível verificar a disponibilidade. O sistema ainda validará o período ao salvar.</p>
+                    )}
+                    {modes.find((mode) => mode.id === draft.modeId)?.code === "OVERNIGHT"
+                      && daysBetweenKeys(draft.startsAt.slice(0, 10), draft.endsAt.slice(0, 10)) > OVERNIGHT_MAX_NIGHTS && (
+                      <p className="form-error" role="alert">O pernoite deve ter no máximo {OVERNIGHT_MAX_NIGHTS} noites.</p>
+                    )}
                     <div className="field-row">
                       <label className="field">
                         <span>Valor total <small>(R$)</small></span>
@@ -1234,7 +1445,18 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
                 {error && <p className="form-error" role="alert">{error}</p>}
                 <div className="modal-actions">
                   <button className="button button-secondary" type="button" onClick={() => setModal(null)}>Voltar</button>
-                  <button className="button button-primary" type="submit" disabled={loading}>
+                  <button
+                    className="button button-primary"
+                    type="submit"
+                    disabled={
+                      loading
+                      || availabilityCheck === "checking"
+                      || availabilityCheck === "unavailable"
+                      || (draft.kind === "BOOKING"
+                        && modes.find((mode) => mode.id === draft.modeId)?.code === "OVERNIGHT"
+                        && daysBetweenKeys(draft.startsAt.slice(0, 10), draft.endsAt.slice(0, 10)) > OVERNIGHT_MAX_NIGHTS)
+                    }
+                  >
                     {loading ? "Salvando…" : editingId ? "Salvar alterações" : draft.kind === "BLOCK" ? "Bloquear período" : "Salvar reserva"}
                   </button>
                 </div>

@@ -45,6 +45,7 @@ export function ReservationDetailsDialog({ entry, error, onClose, children }: Pr
   const total = entry.totalAmount ?? 0;
   const paid = entry.paidAmount ?? 0;
   const amountsDefined = entry.totalAmount !== null && entry.paidAmount !== null;
+  const displayedTotal = entry.totalAmount ?? entry.quotedAmount;
   const minimumPayment = !amountsDefined ? "A definir" : hasPaidAtLeastHalf(total, paid) ? "Sim" : "Ainda não";
   const reservationDays = getReservationDateKeys(entry.startsAt, entry.endsAt, entry.mode?.code)
     .map(formatLocalDateKey);
@@ -88,7 +89,8 @@ export function ReservationDetailsDialog({ entry, error, onClose, children }: Pr
             <div><small>Contato</small><strong>{entry.guestContact || "Não informado"}</strong></div>
             <div><small>CPF</small><strong>{entry.guestCpf || "Não informado"}</strong></div>
             <div><small>Endereço</small><strong>{entry.guestAddress || "Não informado"}</strong></div>
-            <div><small>Valor total</small><strong>{amountsDefined ? money.format(total) : "A definir"}</strong></div>
+            <div><small>Valor total</small><strong>{displayedTotal === null ? "A definir" : money.format(displayedTotal)}</strong></div>
+            <div><small>A receber (50%)</small><strong>{displayedTotal === null ? "A definir" : money.format(displayedTotal / 2)}</strong></div>
             <div><small>Valor pago</small><strong>{amountsDefined ? money.format(paid) : "—"}</strong></div>
             <div><small>Saldo restante</small><strong>{amountsDefined ? money.format(total - paid) : "—"}</strong></div>
             <div><small>Pagamento mínimo</small><strong>{minimumPayment}</strong></div>
