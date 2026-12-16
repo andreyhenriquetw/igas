@@ -330,6 +330,16 @@ export function BookingsDashboard({ initialEntries, storageNamespace }: Props) {
                         : "A definir pelo proprietário"}
                   </dd>
                 </div>
+                <div>
+                  <dt>A receber (50%)</dt>
+                  <dd>
+                    {entry.totalAmount !== null
+                      ? money.format(entry.totalAmount / 2)
+                      : entry.quotedAmount !== null
+                        ? money.format(entry.quotedAmount / 2)
+                        : "A definir pelo proprietário"}
+                  </dd>
+                </div>
               </dl>
               {entry.notes && <p className="booking-notes"><strong>Observações:</strong> {entry.notes}</p>}
               <div className="booking-actions">
