@@ -50,8 +50,8 @@ export default async function ModesPage() {
           <section className="page-intro">
             <div>
               <p className="eyebrow">CONFIGURAÇÃO</p>
-              <h1>Modalidades</h1>
-              <p className="muted">Ajuste os horários padrão e ative somente as opções que utiliza.</p>
+              <h1>Configurações</h1>
+              <p className="muted">Gerencie modalidades, preços, ofertas especiais e o contrato padrão.</p>
             </div>
           </section>
           <ModeSettings

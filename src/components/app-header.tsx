@@ -43,7 +43,7 @@ export function AppHeader({ user, current }: Props) {
           </Link>
           <Link className={current === "modes" ? "nav-link active" : "nav-link"} href="/modes" transitionTypes={["dashboard-navigation"]}>
             <Settings2 size={16} />
-            <span>Modalidades</span>
+            <span>Configurações</span>
           </Link>
           <Link className={current === "reports" ? "nav-link active" : "nav-link"} href="/reports" transitionTypes={["dashboard-navigation"]}>
             <ChartNoAxesColumnIncreasing size={16} />
@@ -72,7 +72,7 @@ export function AppHeader({ user, current }: Props) {
           <PendingBookingBadge />
         </Link>
         <Link className={current === "modes" ? "mobile-nav-link active" : "mobile-nav-link"} href="/modes" transitionTypes={["dashboard-navigation"]}>
-          <Settings2 size={18} /><span>Modalidades</span>
+          <Settings2 size={18} /><span>Configurações</span>
         </Link>
         <Link className={current === "reports" ? "mobile-nav-link active" : "mobile-nav-link"} href="/reports" transitionTypes={["dashboard-navigation"]}>
           <ChartNoAxesColumnIncreasing size={18} /><span>Relatórios</span>
