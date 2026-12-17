@@ -31,6 +31,9 @@ export default async function ModesPage() {
     weekend: {
       months: weekendRate.months,
       daysOfWeek: weekendRate.daysOfWeek,
+      targetingMode: weekendRate.targetingMode === "SPECIFIC_DATES" ? "SPECIFIC_DATES" : "WEEKDAYS",
+      targetYear: weekendRate.targetYear,
+      specialDates: weekendRate.specialDates,
       dayUsePrice:
         weekendRate.dayUsePrice === null ? null : Number(weekendRate.dayUsePrice),
       overnightNightPrice:

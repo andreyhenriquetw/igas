@@ -86,12 +86,28 @@ test("validates all monthly prices and optional weekend overrides", () => {
     weekend: {
       months: Array.from({ length: 12 }, (_, index) => index + 1),
       daysOfWeek: [0, 6],
+      targetingMode: "WEEKDAYS",
+      targetYear: null,
+      specialDates: [],
       dayUsePrice: null,
       overnightNightPrice: 1800,
     },
   };
 
   assert.equal(reservationPricingInputSchema.safeParse(pricing).success, true);
+  const legacyWeekend = {
+    months: pricing.weekend.months,
+    daysOfWeek: pricing.weekend.daysOfWeek,
+    dayUsePrice: pricing.weekend.dayUsePrice,
+    overnightNightPrice: pricing.weekend.overnightNightPrice,
+  };
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      weekend: legacyWeekend,
+    }).success,
+    true,
+  );
   assert.equal(
     reservationPricingInputSchema.safeParse({
       ...pricing,
@@ -126,6 +142,42 @@ test("validates all monthly prices and optional weekend overrides", () => {
     reservationPricingInputSchema.safeParse({
       ...pricing,
       weekend: { ...pricing.weekend, daysOfWeek: [6, 6] },
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      weekend: {
+        ...pricing.weekend,
+        targetingMode: "SPECIFIC_DATES",
+        targetYear: 2027,
+        specialDates: ["2027-02-05", "2027-02-05"],
+      },
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      weekend: {
+        ...pricing.weekend,
+        targetingMode: "SPECIFIC_DATES",
+        targetYear: 2027,
+        specialDates: ["2027-02-30"],
+      },
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      weekend: {
+        ...pricing.weekend,
+        targetingMode: "SPECIFIC_DATES",
+        targetYear: 2027,
+        specialDates: ["2026-02-05"],
+      },
     }).success,
     false,
   );

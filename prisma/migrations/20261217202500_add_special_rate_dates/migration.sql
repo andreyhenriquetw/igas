@@ -1,0 +1,4 @@
+ALTER TABLE "ReservationWeekendRate"
+  ADD COLUMN "targetingMode" VARCHAR(20) NOT NULL DEFAULT 'WEEKDAYS',
+  ADD COLUMN "targetYear" INTEGER,
+  ADD COLUMN "specialDates" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

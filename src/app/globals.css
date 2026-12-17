@@ -12491,7 +12491,7 @@ body {
   }
 }
 
-.client-site *,
+.client-site *:not(:where(.client-calendar-month-view, .client-calendar-swipe-page, .client-calendar-month-label)),
 .client-site *::before,
 .client-site *::after {
   animation: none !important;
@@ -12853,6 +12853,88 @@ body {
   color: var(--ink);
   font-size: 12px;
 }
+.pricing-targeting-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pricing-exact-dates {
+  display: grid;
+  gap: 10px;
+}
+.pricing-exact-dates .field {
+  max-width: 320px;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.pricing-exact-dates .field input {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.pricing-exact-dates > p {
+  margin: 0;
+}
+.pricing-add-date {
+  min-height: 38px;
+  justify-self: start;
+  padding: 0 13px;
+  border: 1px solid color-mix(in srgb, var(--green) 28%, var(--line));
+  border-radius: 8px;
+  background: var(--green-pale);
+  color: var(--green-dark);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pricing-add-date:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pricing-exact-date-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pricing-exact-date-list li {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+}
+.pricing-exact-date-list button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pricing-exact-date-list button:hover {
+  background: var(--red-pale);
+  color: var(--red);
+}
+.pricing-no-dates {
+  color: var(--muted);
+  font-size: 11px;
+}
 .pricing-weekday-list {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -12940,6 +13022,11 @@ body {
 :root[data-theme="dark"] .pricing-weekday {
   background: rgb(16 31 65 / 96%);
 }
+:root[data-theme="dark"] .pricing-exact-dates .field input,
+:root[data-theme="dark"] .pricing-exact-date-list li {
+  background: rgb(16 31 65 / 96%);
+  color: var(--ink);
+}
 :root[data-theme="dark"] .pricing-weekday-selected {
   border-color: #527b69;
   background: rgb(44 79 74 / 85%);
@@ -12956,6 +13043,9 @@ body {
 }
 
 @media (max-width: 680px) {
+  .pricing-targeting-options {
+    grid-template-columns: 1fr;
+  }
   .pricing-settings-launch {
     align-items: stretch;
     flex-direction: column;

@@ -34,6 +34,7 @@ import { formatCpf, isValidCpf } from "@/lib/cpf";
 import { isDateAvailableForMode } from "@/lib/public-availability";
 import {
   calculateReservationPrice,
+  isSpecialRateDate,
   type ReservationPricing,
 } from "@/lib/reservation-pricing";
 
@@ -262,6 +263,7 @@ export function PublicBooking() {
   const calendarPromotionTriggerRef = useRef<HTMLDivElement>(null);
   const calendarTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const calendarTransitionTimeoutRef = useRef<number | null>(null);
+  const calendarSwipeDirectionRef = useRef<-1 | 1 | null>(null);
   const hasTrackedClientVisit = useRef(false);
   const [modes, setModes] = useState<Mode[]>([]);
   const [pricing, setPricing] = useState<ReservationPricing | null>(null);
@@ -662,21 +664,24 @@ export function PublicBooking() {
     function getAvailablePromotionDates(mode: Mode) {
       const availableDates = calendarDays.filter((day) => {
         if (day.slice(0, 7) !== calendarMonth.slice(0, 7) || day < today) return false;
-        const weekday = new Date(`${day}T12:00:00.000Z`).getUTCDay();
-        return configuredPricing.weekend.daysOfWeek.includes(weekday)
+        return isSpecialRateDate(configuredPricing, day)
           && isDateAvailableForMode(day, mode, occupied, 1);
       });
       if (availableDates.length === 0) return null;
 
-      const weekdayNames = [...new Set(availableDates.map((day) =>
-        new Intl.DateTimeFormat("pt-BR", {
-          weekday: "long",
-          timeZone: "UTC",
-        }).format(new Date(`${day}T12:00:00.000Z`)),
-      ))];
-      const weekdaySummary = weekdayNames.length > 1
-        ? `${weekdayNames.slice(0, -1).join(", ")} e ${weekdayNames.at(-1)}`
-        : weekdayNames[0];
+      const weekdayNames = configuredPricing.weekend.targetingMode === "SPECIFIC_DATES"
+        ? []
+        : [...new Set(availableDates.map((day) =>
+            new Intl.DateTimeFormat("pt-BR", {
+              weekday: "long",
+              timeZone: "UTC",
+            }).format(new Date(`${day}T12:00:00.000Z`)),
+          ))];
+      const weekdaySummary = configuredPricing.weekend.targetingMode === "SPECIFIC_DATES"
+        ? "Datas específicas"
+        : weekdayNames.length > 1
+          ? `${weekdayNames.slice(0, -1).join(", ")} e ${weekdayNames.at(-1)}`
+          : weekdayNames[0];
       const visibleDates = availableDates.slice(0, 4).map((day) => day.slice(-2));
       const remainingDates = availableDates.length - visibleDates.length;
       const datesSummary = `${visibleDates.join(", ")}${remainingDates > 0 ? ` e mais ${remainingDates}` : ""}`;
@@ -963,10 +968,23 @@ export function PublicBooking() {
     if (!keepCheckIn) clearStaySelection();
   }
 
+  function finishCalendarSwipe() {
+    if (calendarTransitionTimeoutRef.current === null) return;
+    window.clearTimeout(calendarTransitionTimeoutRef.current);
+    calendarTransitionTimeoutRef.current = null;
+    const direction = calendarSwipeDirectionRef.current;
+    calendarSwipeDirectionRef.current = null;
+    if (direction === null) return;
+    navigateCalendar(direction, false);
+    setCalendarSwipeOffset(0);
+    setIsCalendarSettling(false);
+  }
+
   function handleCalendarTouchStart(event: TouchEvent<HTMLDivElement>) {
     if (calendarTransitionTimeoutRef.current !== null) return;
     const touch = event.changedTouches[0];
     calendarTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    calendarSwipeDirectionRef.current = null;
     setCalendarSwipeOffset(0);
     setCalendarSlideDirection(0);
     setIsCalendarSwiping(false);
@@ -981,7 +999,6 @@ export function PublicBooking() {
     const distanceY = touch.clientY - start.y;
     if (Math.abs(distanceX) <= Math.abs(distanceY) * 1.25) return;
 
-    event.preventDefault();
     const direction = distanceX < 0 ? 1 : -1;
     const nextMonthKey = changeMonthKey(calendarMonth, direction);
     if (
@@ -991,9 +1008,11 @@ export function PublicBooking() {
       setIsCalendarSwiping(false);
       setCalendarSlideDirection(0);
       setCalendarSwipeOffset(0);
+      calendarSwipeDirectionRef.current = null;
       return;
     }
 
+    calendarSwipeDirectionRef.current = direction;
     setIsCalendarSwiping(true);
     setCalendarSlideDirection(direction);
     setCalendarSwipeOffset(distanceX);
@@ -1012,6 +1031,7 @@ export function PublicBooking() {
       setIsCalendarSettling(false);
       setCalendarSwipeOffset(0);
       setCalendarSlideDirection(0);
+      calendarSwipeDirectionRef.current = null;
       return;
     }
 
@@ -1025,19 +1045,18 @@ export function PublicBooking() {
       setIsCalendarSettling(false);
       setCalendarSwipeOffset(0);
       setCalendarSlideDirection(0);
+      calendarSwipeDirectionRef.current = null;
       return;
     }
 
+    calendarSwipeDirectionRef.current = direction;
     const panelWidth = event.currentTarget.getBoundingClientRect().width;
     setIsCalendarSwiping(false);
     setIsCalendarSettling(true);
     setCalendarSwipeOffset(-direction * panelWidth);
     calendarTransitionTimeoutRef.current = window.setTimeout(() => {
-      calendarTransitionTimeoutRef.current = null;
-      navigateCalendar(direction, false);
-      setCalendarSwipeOffset(0);
-      setIsCalendarSettling(false);
-    }, 240);
+      finishCalendarSwipe();
+    }, 260);
   }
 
   function selectCalendarDate(day: string) {
@@ -1534,6 +1553,7 @@ export function PublicBooking() {
                   setIsCalendarSettling(false);
                   setCalendarSwipeOffset(0);
                   setCalendarSlideDirection(0);
+                  calendarSwipeDirectionRef.current = null;
                 }}
               >
                 {(isCalendarSwiping || isCalendarSettling) &&
@@ -1542,6 +1562,15 @@ export function PublicBooking() {
                       className="client-calendar-swipe-page"
                       style={{
                         transform: `translateX(${calendarSlideDirection > 0 ? "100%" : "-100%"}) translateX(${calendarSwipeOffset}px)`,
+                      }}
+                      onTransitionEnd={(event) => {
+                        if (
+                          event.target === event.currentTarget &&
+                          event.propertyName === "transform" &&
+                          isCalendarSettling
+                        ) {
+                          finishCalendarSwipe();
+                        }
                       }}
                       aria-hidden="true"
                     >

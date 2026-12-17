@@ -14,6 +14,9 @@ const pricing: ReservationPricing = {
   weekend: {
     months: Array.from({ length: 12 }, (_, index) => index + 1),
     daysOfWeek: [0, 6],
+    targetingMode: "WEEKDAYS",
+    targetYear: null,
+    specialDates: [],
     dayUsePrice: null,
     overnightNightPrice: null,
   },
@@ -41,6 +44,9 @@ test("uses configurable weekend prices only on selected weekdays", () => {
     weekend: {
       months: [2],
       daysOfWeek: [5, 6],
+      targetingMode: "WEEKDAYS",
+      targetYear: null,
+      specialDates: [],
       dayUsePrice: 900,
       overnightNightPrice: 1700,
     },
@@ -65,6 +71,9 @@ test("combines month and weekend pricing for overnight stays across dates", () =
     weekend: {
       months: [2],
       daysOfWeek: [5, 6],
+      targetingMode: "WEEKDAYS",
+      targetYear: null,
+      specialDates: [],
       dayUsePrice: null,
       overnightNightPrice: 1700,
     },
@@ -79,6 +88,9 @@ test("prices extra overnight nights using the month and weekend Day Use rates", 
     weekend: {
       months: [2],
       daysOfWeek: [5, 6],
+      targetingMode: "WEEKDAYS",
+      targetYear: null,
+      specialDates: [],
       dayUsePrice: 500,
       overnightNightPrice: 1600,
     },
@@ -97,6 +109,9 @@ test("applies weekend promotions only in their configured months", () => {
     weekend: {
       months: [7, 12],
       daysOfWeek: [6],
+      targetingMode: "WEEKDAYS",
+      targetYear: null,
+      specialDates: [],
       dayUsePrice: 900,
       overnightNightPrice: 1700,
     },
@@ -104,6 +119,26 @@ test("applies weekend promotions only in their configured months", () => {
 
   assert.equal(calculateReservationPrice(summerPromotion, "DAY_USE", "2026-02-07"), 650);
   assert.equal(calculateReservationPrice(summerPromotion, "DAY_USE", "2026-07-04"), 900);
+});
+
+test("applies specific-date promotions only to the selected dates and year", () => {
+  const datePromotion: ReservationPricing = {
+    ...pricing,
+    weekend: {
+      months: [2],
+      daysOfWeek: [5],
+      targetingMode: "SPECIFIC_DATES",
+      targetYear: 2026,
+      specialDates: ["2026-02-06"],
+      dayUsePrice: 500,
+      overnightNightPrice: 1000,
+    },
+  };
+
+  assert.equal(calculateReservationPrice(datePromotion, "DAY_USE", "2026-02-06"), 500);
+  assert.equal(calculateReservationPrice(datePromotion, "DAY_USE", "2026-02-13"), 650);
+  assert.equal(calculateReservationPrice(datePromotion, "DAY_USE", "2027-02-06"), 650);
+  assert.equal(calculateReservationPrice(datePromotion, "OVERNIGHT", "2026-02-06", 2), 1650);
 });
 
 test("rejects invalid reservation dates and overnight lengths", () => {

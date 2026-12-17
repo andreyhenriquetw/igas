@@ -46,6 +46,9 @@ type PricingDraft = {
   weekend: {
     months: number[];
     daysOfWeek: number[];
+    targetingMode: "WEEKDAYS" | "SPECIFIC_DATES";
+    targetYear: number | null;
+    specialDates: string[];
     dayUsePrice: string;
     overnightNightPrice: string;
   };
@@ -61,6 +64,9 @@ function createPricingDraft(pricing: ReservationPricing): PricingDraft {
     weekend: {
       months: pricing.weekend.months,
       daysOfWeek: pricing.weekend.daysOfWeek,
+      targetingMode: pricing.weekend.targetingMode,
+      targetYear: pricing.weekend.targetYear,
+      specialDates: pricing.weekend.specialDates,
       dayUsePrice: pricing.weekend.dayUsePrice?.toFixed(2) ?? "",
       overnightNightPrice: pricing.weekend.overnightNightPrice?.toFixed(2) ?? "",
     },
@@ -94,6 +100,9 @@ function toPricingPayload(draft: PricingDraft): ReservationPricing {
     weekend: {
       months: draft.weekend.months,
       daysOfWeek: draft.weekend.daysOfWeek,
+      targetingMode: draft.weekend.targetingMode,
+      targetYear: draft.weekend.specialDates.length > 0 ? draft.weekend.targetYear : null,
+      specialDates: draft.weekend.specialDates,
       dayUsePrice: parsePrice(draft.weekend.dayUsePrice, true),
       overnightNightPrice: parsePrice(draft.weekend.overnightNightPrice, true),
     },
@@ -470,6 +479,18 @@ function PricingSettingsModal({
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
+  const [specialDateDraft, setSpecialDateDraft] = useState(() =>
+    initialPricing.weekend.specialDates[0]
+      ?? `${initialPricing.weekend.targetYear ?? new Date().getFullYear()}-01-01`,
+  );
+  const [offerYearDraft, setOfferYearDraft] = useState(() =>
+    String(initialPricing.weekend.targetYear ?? new Date().getFullYear()),
+  );
+  const parsedOfferYear = Number(offerYearDraft);
+  const selectedOfferYear =
+    Number.isInteger(parsedOfferYear) && parsedOfferYear >= 1900 && parsedOfferYear <= 9999
+      ? parsedOfferYear
+      : new Date().getFullYear();
   const revision = useRef(0);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const canClose = saveStatus !== "saving";
@@ -631,7 +652,37 @@ function PricingSettingsModal({
           <section className="pricing-weekend-section" aria-labelledby="pricing-weekend-title">
             <div>
               <h3 id="pricing-weekend-title">Fim de semana</h3>
-              <p>Escolha os meses e dias que terão tarifa especial. No pernoite, o valor definido é para a primeira noite; cada noite adicional usa a tarifa Day Use do respectivo dia.</p>
+              <p>Escolha quando a tarifa especial será aplicada. No pernoite, o valor definido é para a primeira noite; cada noite adicional usa a tarifa Day Use do respectivo dia.</p>
+            </div>
+            <div className="pricing-targeting-options" role="radiogroup" aria-label="Regra da tarifa especial">
+              <label className={`pricing-weekday ${draft.weekend.targetingMode === "WEEKDAYS" ? "pricing-weekday-selected" : ""}`}>
+                <input
+                  type="radio"
+                  name="weekend-targeting-mode"
+                  checked={draft.weekend.targetingMode === "WEEKDAYS"}
+                  onChange={() =>
+                    updateDraft((current) => ({
+                      ...current,
+                      weekend: { ...current.weekend, targetingMode: "WEEKDAYS" },
+                    }))
+                  }
+                />
+                <span>Repetir por dia da semana</span>
+              </label>
+              <label className={`pricing-weekday ${draft.weekend.targetingMode === "SPECIFIC_DATES" ? "pricing-weekday-selected" : ""}`}>
+                <input
+                  type="radio"
+                  name="weekend-targeting-mode"
+                  checked={draft.weekend.targetingMode === "SPECIFIC_DATES"}
+                  onChange={() =>
+                    updateDraft((current) => ({
+                      ...current,
+                      weekend: { ...current.weekend, targetingMode: "SPECIFIC_DATES" },
+                    }))
+                  }
+                />
+                <span>Escolher datas específicas</span>
+              </label>
             </div>
             <div className="pricing-weekend-months">
               <div className="pricing-month-selector-heading">
@@ -656,7 +707,7 @@ function PricingSettingsModal({
                     onClick={() =>
                       updateDraft((current) => ({
                         ...current,
-                        weekend: { ...current.weekend, months: [] },
+                        weekend: { ...current.weekend, months: [], specialDates: [] },
                       }))
                     }
                   >
@@ -684,6 +735,11 @@ function PricingSettingsModal({
                               months: event.target.checked
                                 ? [...current.weekend.months, monthNumber].sort((a, b) => a - b)
                                 : current.weekend.months.filter((value) => value !== monthNumber),
+                              specialDates: event.target.checked
+                                ? current.weekend.specialDates
+                                : current.weekend.specialDates.filter(
+                                    (date) => Number(date.slice(5, 7)) !== monthNumber,
+                                  ),
                             },
                           }))
                         }
@@ -694,37 +750,147 @@ function PricingSettingsModal({
                 })}
               </div>
             </div>
-            <div className="pricing-weekend-days">
-              <strong>Dias da semana com tarifa especial</strong>
-              <div className="pricing-weekday-list">
-                {WEEKDAYS.map((day) => {
-                  const selected = draft.weekend.daysOfWeek.includes(day.value);
-                  return (
-                    <label
-                      className={`pricing-weekday ${selected ? "pricing-weekday-selected" : ""}`}
-                      key={day.value}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        onChange={(event) =>
-                          updateDraft((current) => ({
-                            ...current,
-                            weekend: {
-                              ...current.weekend,
-                              daysOfWeek: event.target.checked
-                                ? [...current.weekend.daysOfWeek, day.value].sort((a, b) => a - b)
-                                : current.weekend.daysOfWeek.filter((value) => value !== day.value),
-                            },
-                          }))
-                        }
-                      />
-                      <span>{day.label}</span>
-                    </label>
-                  );
-                })}
+            {draft.weekend.targetingMode === "WEEKDAYS" ? (
+              <div className="pricing-weekend-days">
+                <strong>Dias da semana com tarifa especial</strong>
+                <div className="pricing-weekday-list">
+                  {WEEKDAYS.map((day) => {
+                    const selected = draft.weekend.daysOfWeek.includes(day.value);
+                    return (
+                      <label
+                        className={`pricing-weekday ${selected ? "pricing-weekday-selected" : ""}`}
+                        key={day.value}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={(event) =>
+                            updateDraft((current) => ({
+                              ...current,
+                              weekend: {
+                                ...current.weekend,
+                                daysOfWeek: event.target.checked
+                                  ? [...current.weekend.daysOfWeek, day.value].sort((a, b) => a - b)
+                                  : current.weekend.daysOfWeek.filter((value) => value !== day.value),
+                              },
+                            }))
+                          }
+                        />
+                        <span>{day.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="pricing-exact-dates">
+                <label className="field">
+                  <span>Ano da oferta</span>
+                  <input
+                    type="number"
+                    min={1900}
+                    max={9999}
+                    value={offerYearDraft}
+                    disabled={draft.weekend.specialDates.length > 0}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setOfferYearDraft(value);
+                      const year = Number(value);
+                      if (Number.isInteger(year) && year >= 1900 && year <= 9999) {
+                        updateDraft((current) => ({
+                          ...current,
+                          weekend: { ...current.weekend, targetYear: year },
+                        }));
+                        setSpecialDateDraft(`${year}-01-01`);
+                      } else if (!value) {
+                        updateDraft((current) => ({
+                          ...current,
+                          weekend: { ...current.weekend, targetYear: null },
+                        }));
+                      }
+                    }}
+                  />
+                </label>
+                <label className="field">
+                  <span>Adicionar data ao calendário</span>
+                  <input
+                    type="date"
+                    min={`${selectedOfferYear}-01-01`}
+                    max={`${selectedOfferYear}-12-31`}
+                    value={specialDateDraft}
+                    onChange={(event) => setSpecialDateDraft(event.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="pricing-add-date"
+                  disabled={
+                    !specialDateDraft
+                    || !Number.isInteger(parsedOfferYear)
+                    || parsedOfferYear < 1900
+                    || parsedOfferYear > 9999
+                    || Number(specialDateDraft.slice(0, 4)) !== selectedOfferYear
+                    || draft.weekend.specialDates.includes(specialDateDraft)
+                    || draft.weekend.specialDates.length >= 366
+                  }
+                  onClick={() =>
+                    updateDraft((current) => {
+                      const month = Number(specialDateDraft.slice(5, 7));
+                      return {
+                        ...current,
+                        weekend: {
+                          ...current.weekend,
+                          targetYear: selectedOfferYear,
+                          months: [...new Set([...current.weekend.months, month])].sort((a, b) => a - b),
+                          specialDates: [...current.weekend.specialDates, specialDateDraft].sort(),
+                        },
+                      };
+                    })
+                  }
+                >
+                  Adicionar data
+                </button>
+                <p>As datas valem apenas para {selectedOfferYear}. Para trocar o ano, remova as datas selecionadas. Os dias da semana salvos continuam disponíveis ao trocar a regra.</p>
+                {draft.weekend.specialDates.length > 0 ? (
+                  <ul className="pricing-exact-date-list" aria-label="Datas específicas selecionadas">
+                    {[...draft.weekend.specialDates].sort().map((date) => (
+                      <li key={date}>
+                        <span>
+                          {new Intl.DateTimeFormat("pt-BR", {
+                            weekday: "short",
+                            day: "2-digit",
+                            month: "long",
+                            year: "numeric",
+                            timeZone: "UTC",
+                          }).format(new Date(`${date}T12:00:00.000Z`))}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remover ${date}`}
+                          onClick={() =>
+                            updateDraft((current) => ({
+                              ...current,
+                              weekend: {
+                                ...current.weekend,
+                                specialDates: current.weekend.specialDates.filter((value) => value !== date),
+                                targetYear:
+                                  current.weekend.specialDates.length === 1
+                                    ? null
+                                    : current.weekend.targetYear,
+                              },
+                            }))
+                          }
+                        >
+                          <X size={14} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="pricing-no-dates">Nenhuma data selecionada.</span>
+                )}
+              </div>
+            )}
             <div className="pricing-weekend-prices">
               <label className="field">
                 <span>Day Use · preço especial</span>

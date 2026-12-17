@@ -87,6 +87,53 @@ const priceAmountSchema = z
   .max(9999999.99, "O preço informado é muito alto.")
   .refine((value) => Number(value.toFixed(2)) === value, "Use no máximo duas casas decimais.");
 
+const dateKeySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Informe uma data válida.")
+  .refine((value) => {
+    const date = new Date(`${value}T12:00:00.000Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, "Informe uma data válida.");
+
+const weekendPricingInputSchema = z.object({
+  months: z
+    .array(z.number().int().min(1).max(12))
+    .max(12)
+    .refine((months) => new Set(months).size === months.length, "Um mês foi selecionado mais de uma vez."),
+  daysOfWeek: z
+    .array(z.number().int().min(0).max(6))
+    .max(7)
+    .refine((days) => new Set(days).size === days.length, "Um dia da semana foi selecionado mais de uma vez."),
+  targetingMode: z.enum(["WEEKDAYS", "SPECIFIC_DATES"]).default("WEEKDAYS"),
+  targetYear: z.number().int().min(1900).max(9999).nullable().default(null),
+  specialDates: z
+    .array(dateKeySchema)
+    .max(366, "Selecione no máximo 366 datas.")
+    .refine((dates) => new Set(dates).size === dates.length, "Uma data foi selecionada mais de uma vez.")
+    .default([]),
+  dayUsePrice: priceAmountSchema.nullable(),
+  overnightNightPrice: priceAmountSchema.nullable(),
+}).superRefine((weekend, context) => {
+  for (const date of weekend.specialDates) {
+    if (weekend.targetYear !== Number(date.slice(0, 4))) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Todas as datas específicas devem pertencer ao mesmo ano selecionado.",
+        path: ["specialDates"],
+      });
+      break;
+    }
+    if (!weekend.months.includes(Number(date.slice(5, 7)))) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Selecione também o mês de cada data específica.",
+        path: ["months"],
+      });
+      break;
+    }
+  }
+});
+
 export const reservationPricingInputSchema = z.object({
   months: z
     .array(
@@ -103,18 +150,7 @@ export const reservationPricingInputSchema = z.object({
           .every((month, index) => month === index + 1),
       "Informe cada mês uma única vez.",
     ),
-  weekend: z.object({
-    months: z
-      .array(z.number().int().min(1).max(12))
-      .max(12)
-      .refine((months) => new Set(months).size === months.length, "Um mês foi selecionado mais de uma vez."),
-    daysOfWeek: z
-      .array(z.number().int().min(0).max(6))
-      .max(7)
-      .refine((days) => new Set(days).size === days.length, "Um dia da semana foi selecionado mais de uma vez."),
-    dayUsePrice: priceAmountSchema.nullable(),
-    overnightNightPrice: priceAmountSchema.nullable(),
-  }),
+  weekend: weekendPricingInputSchema,
 });
 
 export const specialOfferSettingsInputSchema = z.object({

@@ -11,12 +11,25 @@ export type ReservationPricing = {
   weekend: {
     months: number[];
     daysOfWeek: number[];
+    targetingMode: "WEEKDAYS" | "SPECIFIC_DATES";
+    targetYear: number | null;
+    specialDates: string[];
     dayUsePrice: number | null;
     overnightNightPrice: number | null;
   };
 };
 
 export type PricedModeCode = "DAY_USE" | "OVERNIGHT";
+
+export function isSpecialRateDate(pricing: ReservationPricing, dateKey: string): boolean {
+  const date = getDateParts(dateKey);
+  if (!pricing.weekend.months.includes(date.getUTCMonth() + 1)) return false;
+  if (pricing.weekend.targetingMode === "SPECIFIC_DATES") {
+    return pricing.weekend.targetYear === date.getUTCFullYear()
+      && pricing.weekend.specialDates.includes(dateKey);
+  }
+  return pricing.weekend.daysOfWeek.includes(date.getUTCDay());
+}
 
 function getDateParts(dateKey: string) {
   const date = new Date(`${dateKey}T12:00:00.000Z`);
@@ -42,10 +55,7 @@ function getNightRate(
     throw new RangeError("Não há tarifa cadastrada para este mês.");
   }
 
-  const weekendRate =
-    applyWeekendRate
-    && pricing.weekend.months.includes(date.getUTCMonth() + 1)
-    && pricing.weekend.daysOfWeek.includes(date.getUTCDay());
+  const weekendRate = applyWeekendRate && isSpecialRateDate(pricing, dateKey);
   if (mode === "DAY_USE") {
     return weekendRate && pricing.weekend.dayUsePrice !== null
       ? pricing.weekend.dayUsePrice

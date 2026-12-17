@@ -122,6 +122,9 @@ export async function GET(request: Request) {
       weekend: {
         months: weekendRate.months,
         daysOfWeek: weekendRate.daysOfWeek,
+        targetingMode: weekendRate.targetingMode === "SPECIFIC_DATES" ? "SPECIFIC_DATES" : "WEEKDAYS",
+        targetYear: weekendRate.targetYear,
+        specialDates: weekendRate.specialDates,
         dayUsePrice:
           weekendRate.dayUsePrice === null
             ? null
@@ -184,6 +187,9 @@ export async function POST(request: Request) {
       weekend: {
         months: weekendRate.months,
         daysOfWeek: weekendRate.daysOfWeek,
+        targetingMode: weekendRate.targetingMode === "SPECIFIC_DATES" ? "SPECIFIC_DATES" : "WEEKDAYS",
+        targetYear: weekendRate.targetYear,
+        specialDates: weekendRate.specialDates,
         dayUsePrice:
           weekendRate.dayUsePrice === null
             ? null
