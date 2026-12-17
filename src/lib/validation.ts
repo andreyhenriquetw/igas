@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { capitalizeNameInitials } from "./name";
 import { formatCpf, isValidCpf } from "./cpf";
 
 const localDateTime = z
@@ -118,26 +117,27 @@ export const reservationPricingInputSchema = z.object({
   }),
 });
 
+export const specialOfferSettingsInputSchema = z.object({
+  name: z.string().trim().max(60, "O nome da oferta deve ter até 60 caracteres."),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Escolha uma cor válida."),
+});
+
 export const entryPatchSchema = z
   .object({
     status: z.enum(["PENDING", "CONFIRMED", "CANCELLED"]).optional(),
     paidAmount: z.coerce.number().finite().nonnegative("O valor pago não pode ser negativo.").optional(),
+    holdernesContractSigned: z.boolean().optional(),
+    josielContractSigned: z.boolean().optional(),
   })
-  .refine((value) => value.status !== undefined || value.paidAmount !== undefined, {
-    message: "Informe uma alteração para salvar.",
-  });
+  .refine(
+    (value) =>
+      value.status !== undefined
+      || value.paidAmount !== undefined
+      || value.holdernesContractSigned !== undefined
+      || value.josielContractSigned !== undefined,
+    { message: "Informe uma alteração para salvar." },
+  );
 
 export const contractInputSchema = z.object({
   contractText: z.string().trim().min(1, "O contrato não pode ficar vazio.").max(20000),
-});
-
-export const contractAcceptanceInputSchema = z.object({
-  name: z.string().trim().min(1, "Informe seu nome completo.").max(120).transform(capitalizeNameInitials),
-  cpf: z
-    .string()
-    .trim()
-    .refine((value) => /^\d{11}$|^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(value), {
-      message: "Informe os 11 dígitos do CPF.",
-    }),
-  accepted: z.boolean().refine((value) => value, "Marque a confirmação para registrar o aceite."),
 });

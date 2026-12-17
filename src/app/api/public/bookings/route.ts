@@ -8,6 +8,7 @@ import { sendPendingBookingPush } from "@/lib/push-notifications";
 import { formatCpf, isValidCpf } from "@/lib/cpf";
 import { calculateReservationPrice } from "@/lib/reservation-pricing";
 import { localDateTimeToUtc, localDayBoundaryToUtc } from "@/lib/time";
+import { defaultContractTemplate } from "@/lib/contract";
 
 const publicBookingSchema = z.object({
   guestName: z.string().trim().min(1, "Informe seu nome.").max(120).transform((value) => value.toLocaleUpperCase("pt-BR")),
@@ -130,6 +131,8 @@ export async function GET(request: Request) {
             ? null
             : Number(weekendRate.overnightNightPrice),
       },
+      specialOfferName: weekendRate.specialOfferName,
+      specialOfferColor: weekendRate.specialOfferColor,
     },
     occupied,
   });
@@ -163,9 +166,10 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const [monthlyRates, weekendRate] = await Promise.all([
+  const [monthlyRates, weekendRate, contractTemplate] = await Promise.all([
     prisma.reservationMonthlyRate.findMany({ orderBy: { month: "asc" } }),
     prisma.reservationWeekendRate.findUnique({ where: { id: 1 } }),
+    prisma.contractTemplate.findUnique({ where: { id: 1 }, select: { content: true } }),
   ]);
   if (monthlyRates.length !== 12 || !weekendRate) {
     throw new Error("As configurações de preços ainda não foram inicializadas.");
@@ -236,6 +240,7 @@ export async function POST(request: Request) {
       quotedAmount,
       totalAmount: null,
       paidAmount: null,
+      contractText: contractTemplate?.content ?? defaultContractTemplate,
       notes: parsed.data.notes,
       createdById: owner.id,
     },

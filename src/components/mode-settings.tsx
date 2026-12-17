@@ -5,6 +5,8 @@ import {
   BadgeDollarSign,
   CheckCircle2,
   Clock3,
+  FileText,
+  Gift,
   X,
 } from "lucide-react";
 import type { ReservationPricing } from "@/lib/reservation-pricing";
@@ -101,9 +103,11 @@ function toPricingPayload(draft: PricingDraft): ReservationPricing {
 export function ModeSettings({
   initialModes,
   initialPricing,
+  initialContractTemplate,
 }: {
   initialModes: ReservationModeDto[];
   initialPricing: ReservationPricing;
+  initialContractTemplate: string;
 }) {
   const [modes, setModes] = useState(initialModes);
   const [error, setError] = useState("");
@@ -111,6 +115,11 @@ export function ModeSettings({
   const [loading, setLoading] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
   const [pricing, setPricing] = useState(initialPricing);
+  const [specialOfferOpen, setSpecialOfferOpen] = useState(false);
+  const [specialOfferName, setSpecialOfferName] = useState(initialPricing.specialOfferName ?? "");
+  const [specialOfferColor, setSpecialOfferColor] = useState(initialPricing.specialOfferColor ?? "#f5c35f");
+  const [contractTemplateOpen, setContractTemplateOpen] = useState(false);
+  const [contractTemplate, setContractTemplate] = useState(initialContractTemplate);
 
   function updateMode(id: string, key: "name" | "defaultStart" | "durationMinutes" | "active", value: string | boolean) {
     setModes((current) => current.map((mode) => mode.id === id ? { ...mode, [key]: value } : mode));
@@ -155,6 +164,34 @@ export function ModeSettings({
           Gerenciar preços
         </button>
       </section>
+      <section className="pricing-settings-launch">
+        <div>
+          <strong>Identificação da oferta especial</strong>
+          <p>Personalize o nome e a cor que aparecem ao lado do título da oferta no site público.</p>
+        </div>
+        <button
+          className="button button-secondary"
+          type="button"
+          onClick={() => setSpecialOfferOpen(true)}
+        >
+          <Gift size={17} />
+          Configurar oferta
+        </button>
+      </section>
+      <section className="pricing-settings-launch">
+        <div>
+          <strong>Contrato padrão em PDF</strong>
+          <p>Edite as cláusulas do modelo usado em novas reservas. Os dados do cliente e da locação são preenchidos automaticamente.</p>
+        </div>
+        <button
+          className="button button-secondary"
+          type="button"
+          onClick={() => setContractTemplateOpen(true)}
+        >
+          <FileText size={17} />
+          Editar contrato padrão
+        </button>
+      </section>
       <form className="mode-settings-form" onSubmit={submit}>
         <div className="settings-intro">
           <Clock3 size={20} />
@@ -196,10 +233,225 @@ export function ModeSettings({
       {pricingOpen && (
         <PricingSettingsModal
           initialPricing={pricing}
-          onSaved={setPricing}
+          onSaved={(updatedPricing) => setPricing((current) => ({ ...current, ...updatedPricing }))}
           onClose={() => setPricingOpen(false)}
         />
       )}
+      {specialOfferOpen && (
+        <SpecialOfferSettingsModal
+          initialName={specialOfferName}
+          initialColor={specialOfferColor}
+          onSaved={(name, color) => {
+            setSpecialOfferName(name);
+            setSpecialOfferColor(color);
+          }}
+          onClose={() => setSpecialOfferOpen(false)}
+        />
+      )}
+      {contractTemplateOpen && (
+        <ContractTemplateSettingsModal
+          initialTemplate={contractTemplate}
+          onSaved={setContractTemplate}
+          onClose={() => setContractTemplateOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ContractTemplateSettingsModal({
+  initialTemplate,
+  onSaved,
+  onClose,
+}: {
+  initialTemplate: string;
+  onSaved: (template: string) => void;
+  onClose: () => void;
+}) {
+  const [template, setTemplate] = useState(initialTemplate);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setSaved(false);
+    try {
+      const response = await fetch("/api/contracts/template", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contractText: template }),
+      });
+      const result = await response.json() as { contractText?: string; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Não foi possível salvar o contrato padrão.");
+      if (!result.contractText) throw new Error("A resposta do modelo de contrato está incompleta.");
+      setTemplate(result.contractText);
+      onSaved(result.contractText);
+      setSaved(true);
+    } catch (saveError: unknown) {
+      setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o contrato padrão.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div
+      className="modal-backdrop pricing-modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) onClose();
+      }}
+    >
+      <section className="modal-card contract-template-modal" role="dialog" aria-modal="true" aria-labelledby="contract-template-title">
+        <header className="pricing-modal-header">
+          <div>
+            <span className="pricing-modal-icon"><FileText size={20} /></span>
+            <div>
+              <h2 id="contract-template-title">Editar contrato padrão</h2>
+              <p>As alterações serão usadas em novas reservas; contratos existentes não serão alterados.</p>
+            </div>
+          </div>
+          <button className="icon-button" type="button" onClick={onClose} disabled={saving} aria-label="Fechar edição do contrato">
+            <X size={18} />
+          </button>
+        </header>
+        <form className="special-offer-form" onSubmit={(event) => void save(event)}>
+          <label className="field">
+            <span>Texto do contrato</span>
+            <textarea
+              className="contract-textarea"
+              maxLength={20000}
+              required
+              value={template}
+              onChange={(event) => {
+                setTemplate(event.target.value);
+                setSaved(false);
+              }}
+            />
+          </label>
+          <p className="contract-template-help">
+            Mantenha os campos automáticos no texto: <code>[[LOCADOR_NOME]]</code>, <code>[[LOCADOR_CPF]]</code>, <code>[[CLIENTE_NOME]]</code>, <code>[[CLIENTE_CPF]]</code>, <code>[[MODALIDADE]]</code>, <code>[[DATA_CHECKIN]]</code>, <code>[[HORA_CHECKIN]]</code>, <code>[[DATA_CHECKOUT]]</code>, <code>[[HORA_CHECKOUT]]</code>, <code>[[CLAUSULA_PAGAMENTO]]</code> e <code>[[DATA_ASSINATURA]]</code>.
+          </p>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {saved && <p className="success-message"><CheckCircle2 size={16} /> Modelo padrão salvo para novas reservas.</p>}
+          <footer className="pricing-modal-footer">
+            <button className="button button-secondary" type="button" onClick={onClose} disabled={saving}>Fechar</button>
+            <button className="button button-primary" type="submit" disabled={saving}>
+              {saving ? "Salvando…" : "Salvar modelo"}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function SpecialOfferSettingsModal({
+  initialName,
+  initialColor,
+  onSaved,
+  onClose,
+}: {
+  initialName: string;
+  initialColor: string;
+  onSaved: (name: string, color: string) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(initialName);
+  const [color, setColor] = useState(initialColor);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setSaved(false);
+    try {
+      const response = await fetch("/api/pricing/special-offer", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, color }),
+      });
+      const result = await response.json() as { name?: string; color?: string; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Não foi possível salvar a oferta.");
+      if (result.name === undefined || result.color === undefined) {
+        throw new Error("A resposta das configurações da oferta está incompleta.");
+      }
+      onSaved(result.name, result.color);
+      setName(result.name);
+      setColor(result.color);
+      setSaved(true);
+    } catch (saveError: unknown) {
+      setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar a oferta.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div
+      className="modal-backdrop pricing-modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) onClose();
+      }}
+    >
+      <section className="modal-card special-offer-modal" role="dialog" aria-modal="true" aria-labelledby="special-offer-title">
+        <header className="pricing-modal-header">
+          <div>
+            <span className="pricing-modal-icon"><Gift size={20} /></span>
+            <div>
+              <h2 id="special-offer-title">Identificação da oferta especial</h2>
+              <p>O nome aparecerá destacado ao lado de “OFERTA ESPECIAL” no site público.</p>
+            </div>
+          </div>
+          <button className="icon-button" type="button" onClick={onClose} disabled={saving} aria-label="Fechar configuração da oferta">
+            <X size={18} />
+          </button>
+        </header>
+        <form className="special-offer-form" onSubmit={(event) => void save(event)}>
+          <label className="field">
+            <span>Nome da oferta ou da pessoa</span>
+            <input
+              type="text"
+              maxLength={60}
+              placeholder="Ex.: Glaucia ou Dia dos Pais"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setSaved(false);
+              }}
+            />
+          </label>
+          <label className="field special-offer-color-field">
+            <span>Cor do nome</span>
+            <input
+              type="color"
+              aria-label="Escolher cor do nome da oferta"
+              value={color}
+              onChange={(event) => {
+                setColor(event.target.value);
+                setSaved(false);
+              }}
+            />
+          </label>
+          <div className="special-offer-preview" aria-live="polite">
+            <span>OFERTA ESPECIAL</span>
+            {name.trim() && <strong className="special-offer-preview-name" style={{ color }}>{name.trim()}</strong>}
+          </div>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {saved && <p className="success-message"><CheckCircle2 size={16} /> Identificação da oferta salva.</p>}
+          <footer className="pricing-modal-footer">
+            <button className="button button-secondary" type="button" onClick={onClose} disabled={saving}>Fechar</button>
+            <button className="button button-primary" type="submit" disabled={saving}>
+              {saving ? "Salvando…" : "Salvar oferta"}
+            </button>
+          </footer>
+        </form>
+      </section>
     </div>
   );
 }

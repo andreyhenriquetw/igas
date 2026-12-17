@@ -54,7 +54,7 @@ model ReservationMonthlyRate {
   month               Int      @id @db.SmallInt
   dayUsePrice         Decimal  @db.Decimal(10, 2)
   overnightNightPrice Decimal  @db.Decimal(10, 2)
-  updatedAt           DateTime @updatedAt @db.Timestamptz(3)
+  updatedAt           DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 
   @@map("ReservationMonthlyRate")
 }
@@ -65,9 +65,19 @@ model ReservationWeekendRate {
   daysOfWeek          Int[]    @default([0, 6])
   dayUsePrice         Decimal? @db.Decimal(10, 2)
   overnightNightPrice Decimal? @db.Decimal(10, 2)
-  updatedAt           DateTime @updatedAt @db.Timestamptz(3)
+  specialOfferName    String   @default("") @db.VarChar(60)
+  specialOfferColor   String   @default("#f5c35f") @db.VarChar(7)
+  updatedAt           DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 
   @@map("ReservationWeekendRate")
+}
+
+model ContractTemplate {
+  id        Int      @id @default(1)
+  content   String   @db.Text
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@map("ContractTemplate")
 }
 
 model CalendarEntry {
@@ -87,6 +97,8 @@ model CalendarEntry {
   contractStatus              ContractStatus       @default(PENDING)
   contractText                String?              @db.Text
   contractRevision            Int                  @default(0)
+  holdernesContractSignedAt   DateTime?            @db.Timestamptz(3)
+  josielContractSignedAt      DateTime?            @db.Timestamptz(3)
   contractAcceptanceExpiresAt DateTime?            @db.Timestamptz(3)
   contractAcceptedAt          DateTime?            @db.Timestamptz(3)
   contractAcceptedName        String?              @db.VarChar(120)

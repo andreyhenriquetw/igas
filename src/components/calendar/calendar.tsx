@@ -12,12 +12,8 @@ import {
   CheckCircle2,
   CircleX,
   Clock3,
-  Copy,
-  Download,
   FileCheck2,
   List,
-  Link2,
-  MessageCircle,
   Pencil,
   Plus,
   Save,
@@ -47,10 +43,9 @@ import {
 } from "@/lib/time";
 import {
   buildContractText,
-  downloadAcceptedContractPdf,
-  downloadContractPdf,
   personalizeContractText,
 } from "@/lib/contract";
+import { LandlordContractDownloads } from "@/components/landlord-contract-downloads";
 import { ReservationDetailsDialog } from "@/components/calendar/reservation-details-dialog";
 import { PendingBookingBadge } from "@/components/pending-booking-badge";
 import { changeKey, getWeekStart, monthBounds } from "@/lib/calendar-dates";
@@ -59,7 +54,6 @@ import { formatCpf } from "@/lib/cpf";
 import { getPaymentStatus, hasPaidAtLeastHalf } from "@/lib/payment";
 import { OVERNIGHT_CHECKOUT_TIME, OVERNIGHT_MAX_NIGHTS } from "@/lib/overnight";
 import { calculateReservationPrice, type ReservationPricing } from "@/lib/reservation-pricing";
-import { toWhatsAppPhoneNumber } from "@/lib/whatsapp";
 import {
   enqueueBookingPaymentWhatsAppNotice,
   isBookingPaymentWhatsAppNoticeResolved,
@@ -96,14 +90,6 @@ type Draft = {
   status: "PENDING" | "CONFIRMED";
   notes: string;
 };
-
-function contractSignatureData(entry: CalendarEntryDto) {
-  return {
-    landlordAcceptedAt: entry.landlordAcceptedAt,
-    tenantAcceptedName: entry.contractAcceptedName,
-    tenantAcceptedAt: entry.contractAcceptedAt,
-  };
-}
 
 function dayKey(date: Date) {
   return formatInTimeZone(date, TIME_ZONE, "yyyy-MM-dd");
@@ -228,8 +214,6 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
   const [loading, setLoading] = useState(false);
   const [contractBusy, setContractBusy] = useState(false);
   const [contractDraft, setContractDraft] = useState("");
-  const [acceptanceBusy, setAcceptanceBusy] = useState(false);
-  const [acceptanceLink, setAcceptanceLink] = useState<{ entryId: string; url: string; expiresAt: string } | null>(null);
   const [paymentNoticeEntryId, setPaymentNoticeEntryId] = useState<string | null>(null);
   const [activePaymentWhatsAppEntry, setActivePaymentWhatsAppEntry] = useState<CalendarEntryDto | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -701,7 +685,6 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
           );
         }
       }
-      setAcceptanceLink(null);
       setModal(showPaymentNotice ? "details" : null);
       setSelected(savedEntry);
       setPaymentNoticeEntryId(showPaymentNotice ? savedEntry.id : null);
@@ -729,7 +712,6 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
       const updatedEntry = result.entry as CalendarEntryDto;
       setEntries((current) => current.map((entry) => entry.id === selected.id ? updatedEntry : entry));
       if (patch.status === "CANCELLED") {
-        setAcceptanceLink(null);
         setSelected(null);
         setModal(null);
         setMessage(selected.kind === "BLOCK" ? "Bloqueio removido da agenda." : "Reserva cancelada e removida da agenda.");
@@ -779,7 +761,6 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
     setError("");
     try {
       const entry = await persistContract(selected, contractDraft);
-      setAcceptanceLink(null);
       setSelected(entry);
       setEntries((current) => current.map((item) => item.id === entry.id ? entry : item));
       setModal("details");
@@ -788,101 +769,6 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
       setError(contractError instanceof Error ? contractError.message : "Não foi possível salvar o contrato.");
     } finally {
       setContractBusy(false);
-    }
-  }
-
-  async function downloadContract(entry: CalendarEntryDto) {
-    setContractBusy(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/entries/${entry.id}/contract`, { cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Não foi possível carregar o contrato.");
-      const contractText = personalizeContractText(result.contractText ?? buildContractText(entry), entry);
-      const updatedEntry = result.contractText ? entry : await persistContract(entry, contractText);
-      await downloadContractPdf(contractText, entry.guestName ?? "reserva", contractSignatureData(entry));
-      setSelected(updatedEntry);
-      setEntries((current) => current.map((item) => item.id === updatedEntry.id ? updatedEntry : item));
-      setMessage("Contrato baixado em PDF.");
-    } catch (contractError) {
-      setError(contractError instanceof Error ? contractError.message : "Não foi possível baixar o contrato.");
-    } finally {
-      setContractBusy(false);
-    }
-  }
-
-  async function sendAcceptedContractViaWhatsApp(entry: CalendarEntryDto) {
-    if (entry.contractAcceptanceStatus !== "ACCEPTED" || !entry.contractAcceptedAt) {
-      setError("O contrato ainda não tem aceite registrado.");
-      return;
-    }
-
-    const phoneNumber = toWhatsAppPhoneNumber(entry.guestContact ?? "");
-    if (!phoneNumber) {
-      setError("Cadastre um telefone válido com DDD na reserva antes de enviar pelo WhatsApp.");
-      return;
-    }
-
-    const whatsappWindow = window.open("about:blank", "_blank");
-    if (!whatsappWindow) {
-      setError("Permita a abertura de pop-ups para preparar o envio pelo WhatsApp.");
-      return;
-    }
-    whatsappWindow.opener = null;
-
-    setContractBusy(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/entries/${entry.id}/contract`, { cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Não foi possível carregar o contrato.");
-
-      const contractText = personalizeContractText(result.contractText ?? buildContractText(entry), entry);
-      downloadAcceptedContractPdf(
-        contractText,
-        entry.guestName ?? "reserva",
-        contractSignatureData(entry),
-      );
-
-      const acceptedAt = formatLocalDateTime(entry.contractAcceptedAt, "dd/MM/yyyy 'às' HH:mm");
-      const message = `Olá, ${entry.guestName ?? "tudo bem"}! Segue o contrato da sua reserva no ÍGAS, com o aceite registrado em ${acceptedAt}.`;
-      whatsappWindow.location.href = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
-      setMessage("PDF baixado. Anexe-o na conversa do WhatsApp e toque em enviar.");
-    } catch (sendError) {
-      whatsappWindow.close();
-      setError(sendError instanceof Error ? sendError.message : "Não foi possível preparar o contrato para envio.");
-    } finally {
-      setContractBusy(false);
-    }
-  }
-
-  async function generateAcceptanceLink(entry: CalendarEntryDto) {
-    setAcceptanceBusy(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/entries/${entry.id}/acceptance-link`, { method: "POST" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Não foi possível gerar o link de aceite.");
-      const updatedEntry = result.entry as CalendarEntryDto;
-      const url = `${window.location.origin}/contrato/aceite/${result.token as string}`;
-      setAcceptanceLink({ entryId: entry.id, url, expiresAt: result.expiresAt as string });
-      setSelected(updatedEntry);
-      setEntries((current) => current.map((item) => item.id === updatedEntry.id ? updatedEntry : item));
-      setMessage("Link de aceite criado. Copie e envie ao cliente.");
-    } catch (linkError) {
-      setError(linkError instanceof Error ? linkError.message : "Não foi possível gerar o link de aceite.");
-    } finally {
-      setAcceptanceBusy(false);
-    }
-  }
-
-  async function copyAcceptanceLink(url: string) {
-    setError("");
-    try {
-      await navigator.clipboard.writeText(url);
-      setMessage("Link de aceite copiado.");
-    } catch {
-      setError("Não foi possível copiar automaticamente. Selecione o link exibido e copie manualmente.");
     }
   }
 
@@ -1201,27 +1087,15 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
                       <button className="button button-secondary" type="button" disabled={contractBusy || loading || selected.totalAmount === null || selected.paidAmount === null} onClick={() => void openContractEditor(selected)}>
                       <Pencil size={16} /> Editar contrato
                     </button>
-                      <button className="button button-primary" type="button" disabled={contractBusy || loading || selected.totalAmount === null || selected.paidAmount === null} onClick={() => void downloadContract(selected)}>
-                      <Download size={16} /> {contractBusy ? "Preparando…" : "Baixar contrato PDF"}
-                    </button>
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      disabled={acceptanceBusy || loading || selected.status === "CANCELLED" || !selected.guestCpf || selected.contractAcceptanceStatus === "ACCEPTED" || selected.totalAmount === null || selected.paidAmount === null}
-                      onClick={() => void generateAcceptanceLink(selected)}
-                    >
-                      <Link2 size={16} /> {acceptanceBusy ? "Gerando link…" : selected.contractAcceptanceStatus === "PENDING" ? "Gerar novo link" : "Gerar link de aceite"}
-                    </button>
-                    {selected.contractAcceptanceStatus === "ACCEPTED" && (
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        disabled={contractBusy || loading || !toWhatsAppPhoneNumber(selected.guestContact ?? "")}
-                        onClick={() => void sendAcceptedContractViaWhatsApp(selected)}
-                      >
-                        <MessageCircle size={16} /> {contractBusy ? "Preparando…" : "Enviar contrato aceito via WhatsApp"}
-                      </button>
-                    )}
+                      <LandlordContractDownloads
+                        entry={selected}
+                        disabled={contractBusy || loading}
+                        downloadDisabled={selected.totalAmount === null || selected.paidAmount === null}
+                        onEntryUpdated={(updatedEntry) => {
+                          setSelected(updatedEntry);
+                          setEntries((current) => current.map((item) => item.id === updatedEntry.id ? updatedEntry : item));
+                        }}
+                      />
                   </>
                 )}
                 {selected.status !== "CANCELLED" && (
@@ -1270,29 +1144,6 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
                     <X size={17} />
                   </button>
                 </section>
-              )}
-              {selected.kind === "BOOKING" && (
-                <div className="acceptance-link-panel">
-                  {selected.contractAcceptanceStatus === "ACCEPTED" && !toWhatsAppPhoneNumber(selected.guestContact ?? "") && (
-                    <p className="muted">Cadastre um telefone válido com DDD nos dados da reserva para enviar o contrato pelo WhatsApp.</p>
-                  )}
-                  <p className="muted contract-signing-help">
-                    {selected.status === "CANCELLED"
-                      ? "Reservas canceladas não podem receber novos links de aceite."
-                      : selected.guestCpf
-                      ? "Envie o link ao locatário. Ele poderá conferir o contrato e registrar o aceite por 7 dias. Esse registro é interno ao ÍGAS, não uma assinatura gov.br."
-                      : "Cadastre o CPF do locatário para poder gerar um link de aceite."}
-                  </p>
-                  {acceptanceLink?.entryId === selected.id && (
-                    <div className="acceptance-link-row">
-                      <input aria-label="Link de aceite do contrato" readOnly value={acceptanceLink.url} onFocus={(event) => event.currentTarget.select()} />
-                      <button className="button button-secondary" type="button" onClick={() => void copyAcceptanceLink(acceptanceLink.url)}>
-                        <Copy size={16} /> Copiar
-                      </button>
-                      <small>Expira em {formatLocalDateTime(acceptanceLink.expiresAt, "dd/MM/yyyy 'às' HH:mm")}</small>
-                    </div>
-                  )}
-                </div>
               )}
             </ReservationDetailsDialog>
           ) : modal === "contract" && selected ? (

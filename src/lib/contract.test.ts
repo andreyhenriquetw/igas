@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildContractText,
+  contractLandlords,
+  contractPdfFilename,
   createContractPdf,
+  defaultContractTemplate,
   personalizeContractText,
 } from "./contract";
 import type { CalendarEntryDto } from "@/types/calendar";
@@ -22,6 +25,8 @@ const entry: CalendarEntryDto = {
   totalAmount: 800,
   paidAmount: 400,
   contractStatus: "PENDING",
+  holdernesContractSignedAt: null,
+  josielContractSignedAt: null,
   contractAcceptanceStatus: "NONE",
   contractAcceptanceExpiresAt: null,
   landlordAcceptedAt: null,
@@ -41,28 +46,84 @@ const entry: CalendarEntryDto = {
   },
 };
 
-test("monta contrato com as condições do modelo e os dados da reserva", () => {
+test("monta o novo modelo de contrato com os dados e valores da reserva", () => {
   const contract = buildContractText(entry);
-  assert.match(contract, /CONTRATO DE LOCAÇÃO — ÍGAS/);
+  assert.match(contract, /CONTRATO DE LOCAÇÃO — ÍGAS BALNEÁRIO/);
   assert.match(contract, /LOCADOR: Holdernes Carvalho Serrão, CPF: 020\.894\.192-45/);
-  assert.match(contract, /LOCATÁRIO: João da Silva, CPF: 529\.982\.247-25/);
+  assert.match(contract, /LOCATÁRIO\(A\): JOÃO DA SILVA, CPF: 529\.982\.247-25/);
   assert.match(contract, /MODALIDADE: DAY-USE/);
-  assert.match(contract, /Data da locação: 20\/11\/2026 \(sexta-feira\)/);
-  assert.match(contract, /Check-in: a partir das 08h/);
-  assert.match(contract, /Check-out: até as 20h do dia 20\/11\/2026 \(sexta-feira\)/);
+  assert.match(contract, /Check-in: 20\/11\/2026 \(SEXTA-FEIRA\) a partir das 08h/);
+  assert.match(contract, /Check-out: 20\/11\/2026 \(SEXTA-FEIRA\) até 20h/);
   assert.match(contract, /R\$\u00a0800,00 \(oitocentos reais\)/);
   assert.match(contract, /sinal de 50%, equivalente a R\$\u00a0400,00/);
-  assert.match(contract, /Valor já pago: R\$\u00a0400,00/);
-  assert.match(contract, /Holdernes Carvalho Serrão\tJoão da Silva/);
+  assert.match(contract, /O saldo de R\$\u00a0400,00 deverá ser pago no check-in/);
+  const updatedTotalContract = buildContractText({ ...entry, totalAmount: 1400 });
+  assert.match(updatedTotalContract, /sinal de 50%, equivalente a R\$\u00a0700,00/);
+  assert.match(updatedTotalContract, /O saldo de R\$\u00a0700,00 deverá ser pago no check-in/);
+  assert.doesNotMatch(contract, /Valor já pago|saldo restante/i);
+  assert.match(contract, /Day-Use: disponível para acomodar até 30 \(trinta\) pessoas/);
+  assert.match(contract, /Day-Use \+ Pernoite: disponível para acomodar até 24 \(vinte e quatro\) pessoas/);
+  assert.match(contract, /Os quartos estarão disponíveis exclusivamente na modalidade DAY-USE \+ PERNOITE/);
+  assert.match(contract, /GELADEIRA DE CONFIANÇA E COMODATO/);
+  assert.match(contract, /Holdernes Carvalho Serrão\tJOÃO DA SILVA/);
   assert.match(contract, /CPF: 020\.894\.192-45\tCPF: 529\.982\.247-25/);
   assert.match(contract, /PRESERVAÇÃO DO IGARAPÉ E DAS COMPORTAS/);
-  assert.equal(createContractPdf(contract, "João da Silva").getNumberOfPages(), 1);
+  const pdf = createContractPdf(contract, "João da Silva");
+  assert.equal(pdf.getNumberOfPages(), 1);
+  assert.equal(Math.round(pdf.internal.pageSize.getWidth()), 210);
+  assert.equal(Math.round(pdf.internal.pageSize.getHeight()), 297);
+});
+
+test("personaliza o modelo configurável e mantém cláusulas adicionadas", () => {
+  const editedTemplate = defaultContractTemplate.replace(
+    "1. IDENTIFICAÇÃO DAS PARTES",
+    "CLÁUSULA ADICIONADA PELO PROPRIETÁRIO\n\n1. IDENTIFICAÇÃO DAS PARTES",
+  );
+  const personalized = personalizeContractText(editedTemplate, entry, contractLandlords[1]);
+
+  assert.match(personalized, /CLÁUSULA ADICIONADA PELO PROPRIETÁRIO/);
+  assert.match(personalized, /LOCADOR: Josiel Barreto de Lima Júnior, CPF: 707\.603\.812-91/);
+  assert.match(personalized, /LOCATÁRIO\(A\): JOÃO DA SILVA, CPF: 529\.982\.247-25/);
+  assert.match(personalized, /sinal de 50%, equivalente a R\$\u00a0400,00/);
+  assert.doesNotMatch(personalized, /\[\[(?:LOCADOR|CLIENTE|MODALIDADE|DATA|HORA|CLAUSULA)_/);
+});
+
+test("destaca em negrito a capacidade e o rótulo de observação no PDF", () => {
+  const output = createContractPdf(buildContractText(entry), "João da Silva").output();
+  const fontForText = (text: string) => {
+    const textIndex = output.indexOf(`(${text}) Tj`);
+    return output.slice(0, textIndex).match(/\/F[12] 7\.2 Tf/g)?.at(-1);
+  };
+
+  assert.equal(fontForText("30"), "/F2 7.2 Tf");
+  assert.equal(fontForText("24"), "/F2 7.2 Tf");
+  assert.equal(fontForText("Obs:"), "/F2 7.2 Tf");
+  assert.equal(fontForText("disponível"), "/F1 7.2 Tf");
+});
+
+test("personaliza o contrato salvo com o nome e CPF de cada locador", () => {
+  const holdernesContract = buildContractText(entry);
+  const josielContract = personalizeContractText(holdernesContract, entry, contractLandlords[1]);
+  const pdf = createContractPdf(josielContract, "João da Silva", undefined, contractLandlords[1]);
+  const output = pdf.output();
+
+  assert.match(josielContract, /LOCADOR: Josiel Barreto de Lima Júnior, CPF: 707\.603\.812-91/);
+  assert.match(josielContract, /Josiel Barreto de Lima Júnior\tJOÃO DA SILVA/);
+  assert.match(josielContract, /CPF: 707\.603\.812-91\tCPF: 529\.982\.247-25/);
+  assert.doesNotMatch(josielContract, /Holdernes Carvalho Serrão|020\.894\.192-45/);
+  assert.match(output, /Josiel Barreto de Lima Júnior/);
+  assert.match(output, /707\.603\.812-91/);
+  assert.equal(pdf.getNumberOfPages(), 1);
+});
+
+test("nomeia o PDF do contrato com o nome do cliente, sem adicionar o locador", () => {
+  assert.equal(contractPdfFilename("João da Silva"), "contrato-joao-da-silva.pdf");
 });
 
 test("atualiza os dados variáveis em um contrato salvo e preserva as condições editadas", () => {
   const savedText = buildContractText(entry).replace(
-    "Não será permitida a prática de atividades ilícitas",
-    "É vedada a prática de atividades ilícitas",
+    "É expressamente proibida a 5ª pessoa em qualquer quarto",
+    "É proibida a ocupação acima de quatro pessoas por quarto",
   );
   const updatedEntry: CalendarEntryDto = {
     ...entry,
@@ -77,27 +138,25 @@ test("atualiza os dados variáveis em um contrato salvo e preserva as condiçõe
   };
 
   const personalized = personalizeContractText(savedText, updatedEntry);
-  assert.match(personalized, /LOCATÁRIO: Maria Oliveira, CPF: 123\.456\.789-09/);
-  assert.match(personalized, /MODALIDADE: PERNOITE/);
-  assert.match(personalized, /Data da locação: 25\/12\/2026 \(sexta-feira\)/);
-  assert.match(personalized, /Noites incluídas \(3\): 25\/12\/2026, 26\/12\/2026, 27\/12\/2026\./);
-  assert.match(personalized, /Check-in: a partir das 08h/);
-  assert.match(personalized, /Check-out: até as 08h do dia 28\/12\/2026 \(segunda-feira\)/);
+  assert.match(personalized, /LOCATÁRIO\(A\): MARIA OLIVEIRA, CPF: 123\.456\.789-09/);
+  assert.match(personalized, /MODALIDADE: DAY-USE \+ PERNOITE/);
+  assert.match(personalized, /Check-in: 25\/12\/2026 \(SEXTA-FEIRA\) a partir das 08h/);
+  assert.match(personalized, /Check-out: 28\/12\/2026 \(SEGUNDA-FEIRA\) até 08h/);
   assert.match(personalized, /R\$\u00a01\.500,00 \(mil e quinhentos reais\)/);
-  assert.match(personalized, /Holdernes Carvalho Serrão\tMaria Oliveira/);
-  assert.match(personalized, /É vedada a prática de atividades ilícitas/);
+  assert.match(personalized, /Holdernes Carvalho Serrão\tMARIA OLIVEIRA/);
+  assert.match(personalized, /É proibida a ocupação acima de quatro pessoas por quarto/);
   assert.doesNotMatch(personalized, /João da Silva/);
 });
 
 test("substitui o modelo antigo salvo pelo novo contrato personalizado", () => {
-  const oldContract = "CONTRATO DE RESERVA\nCONTRATANTE: João da Silva";
+  const oldContract = "CONTRATO DE LOCAÇÃO — ÍGAS\n\n1. IDENTIFICAÇÃO\n\n2. OBJETO\nTexto antigo";
   const contract = personalizeContractText(oldContract, entry);
-  assert.match(contract, /CONTRATO DE LOCAÇÃO — ÍGAS/);
-  assert.match(contract, /LOCATÁRIO: João da Silva/);
-  assert.doesNotMatch(contract, /CONTRATANTE:/);
+  assert.match(contract, /CONTRATO DE LOCAÇÃO — ÍGAS BALNEÁRIO/);
+  assert.match(contract, /LOCATÁRIO\(A\): JOÃO DA SILVA/);
+  assert.doesNotMatch(contract, /2\. OBJETO/);
 });
 
-test("posiciona os registros do locador e do locatário acima de suas assinaturas", () => {
+test("mostra o aceite digital apenas do locatário e deixa a assinatura do locador em branco", () => {
   const pdf = createContractPdf(
     buildContractText(entry),
     "João da Silva",
@@ -109,16 +168,16 @@ test("posiciona os registros do locador e do locatário acima de suas assinatura
   );
   const output = pdf.output();
 
-  assert.equal((output.match(/Documento aceito eletronicamente/g) ?? []).length, 2);
+  assert.equal((output.match(/Documento aceito eletronicamente/g) ?? []).length, 1);
   assert.match(output, /Holdernes Carvalho Serrão/);
   assert.match(output, /João da Silva/);
   assert.match(output, /20\/11\/2026/);
-  assert.match(output, /18\/11\/2026/);
+  assert.doesNotMatch(output, /18\/11\/2026/);
   assert.doesNotMatch(output, /gov\.br|validar\.iti\.gov\.br/);
   assert.equal(pdf.getNumberOfPages(), 1);
 });
 
-test("mostra apenas o registro do locador antes do aceite do locatário", () => {
+test("não mostra aceite digital quando somente o locador aceitou", () => {
   const pdf = createContractPdf(
     buildContractText(entry),
     "João da Silva",
@@ -130,6 +189,6 @@ test("mostra apenas o registro do locador antes do aceite do locatário", () => 
   );
   const output = pdf.output();
 
-  assert.equal((output.match(/Documento aceito eletronicamente/g) ?? []).length, 1);
+  assert.equal((output.match(/Documento aceito eletronicamente/g) ?? []).length, 0);
   assert.equal(pdf.getNumberOfPages(), 1);
 });

@@ -18,6 +18,8 @@ const entry: CalendarEntryDto = {
   totalAmount: 2700,
   paidAmount: 0,
   contractStatus: "PENDING",
+  holdernesContractSignedAt: null,
+  josielContractSignedAt: null,
   contractAcceptanceStatus: "NONE",
   contractAcceptanceExpiresAt: null,
   landlordAcceptedAt: null,
@@ -37,14 +39,21 @@ const entry: CalendarEntryDto = {
   },
 };
 
-test("includes reservation dates and the verified 50/50 payment terms on confirmation", () => {
+test("highlights confirmation details and omits the payment condition line", () => {
   const message = buildBookingStatusMessage(entry, "confirm");
 
-  assert.match(message, /agendamento no Ígas Balneário foi confirmado/);
-  assert.match(message, /Valor total: R\$\s?2\.700,00/);
-  assert.match(message, /sinal de 50% \(R\$\s?1\.350,00\)/);
-  assert.match(message, /50% restantes são pagos no check-in/);
-  assert.match(message, /Noites incluídas: 02\/12\/2026, 03\/12\/2026/);
+  assert.match(message, /\*Olá, Ana Cliente! Seu agendamento no Ígas Balneário foi confirmado\.\*/);
+  assert.match(message, /\*Modalidade:\* Day-use com pernoite/);
+  assert.match(message, /\*Período:\* /);
+  assert.match(message, /\*Noites incluídas:\* 02\/12\/2026, 03\/12\/2026/);
+  assert.match(message, /\*Valor total: R\$\s?2\.700,00 \| Sinal de 50%: R\$\s?1\.350,00\.\*/);
+  assert.match(message, /\*Valor total:.*\n\n\*IMPORTANTE – CONFIRMAÇÃO DA RESERVA\*/);
+  assert.match(message, /Seu contrato oficial será gerado automaticamente após a confirmação do pagamento do sinal de 50%/);
+  assert.match(message, /assinatura digital pelo GOV\.BR ou com reconhecimento de firma em cartório/);
+  assert.match(message, /\*Atenção:\* a reserva somente será considerada confirmada após a identificação do pagamento e a formalização do contrato/);
+  assert.match(message, /Realize o pagamento via PIX utilizando a chave disponibilizada abaixo/);
+  assert.doesNotMatch(message, /Agradecemos pela preferência\. Será um prazer receber você/);
+  assert.doesNotMatch(message, /Condição de pagamento/);
   assert.doesNotMatch(message, /Valor já registrado como pago/);
   assert.doesNotMatch(message, /Saldo atual/);
 });
@@ -84,8 +93,9 @@ test("does not invent a fixed total for an unpriced overnight reservation", () =
     "confirm",
   );
 
-  assert.match(message, /Valor total: a definir/);
-  assert.match(message, /sinal de 50% do valor total/);
+  assert.match(message, /\*Valor total:\* a definir/);
+  assert.match(message, /\*Sinal de 50%:\* a definir/);
+  assert.doesNotMatch(message, /Condição de pagamento/);
 });
 
 test("does not invent a fixed total for an unpriced Day Use reservation", () => {
@@ -100,18 +110,28 @@ test("does not invent a fixed total for an unpriced Day Use reservation", () => 
     "confirm",
   );
 
-  assert.match(message, /Valor total: a definir/);
-  assert.match(message, /sinal de 50% do valor total/);
+  assert.match(message, /\*Valor total:\* a definir/);
+  assert.match(message, /\*Sinal de 50%:\* a definir/);
+  assert.doesNotMatch(message, /Condição de pagamento/);
 });
 
 test("uses a defined reservation amount instead of a mode estimate", () => {
   const message = buildBookingStatusMessage(
-    { ...entry, totalAmount: 1234 },
+    { ...entry, quotedAmount: 2000, totalAmount: 1234 },
     "confirm",
   );
 
-  assert.match(message, /Valor total: R\$\s?1\.234,00/);
-  assert.match(message, /sinal de 50% \(R\$\s?617,00\)/);
+  assert.match(message, /\*Valor total: R\$\s?1\.234,00 \| Sinal de 50%: R\$\s?617,00\.\*/);
+  assert.doesNotMatch(message, /Condição de pagamento/);
+});
+
+test("uses the quoted reservation price and calculates its 50 percent signal when the total is unset", () => {
+  const message = buildBookingStatusMessage(
+    { ...entry, quotedAmount: 1950, totalAmount: null },
+    "confirm",
+  );
+
+  assert.match(message, /\*Valor total: R\$\s?1\.950,00 \| Sinal de 50%: R\$\s?975,00\.\*/);
 });
 
 test("keeps the amount unset when the reservation has no known mode or saved price", () => {
@@ -120,7 +140,7 @@ test("keeps the amount unset when the reservation has no known mode or saved pri
     "confirm",
   );
 
-  assert.match(message, /Valor total: a definir/);
-  assert.match(message, /sinal de 50% do valor total/);
+  assert.match(message, /\*Valor total:\* a definir/);
+  assert.doesNotMatch(message, /Condição de pagamento/);
 });
 

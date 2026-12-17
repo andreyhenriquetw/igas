@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth-helpers";
 import { apiError, validationError } from "@/lib/api-error";
 import { activeStatuses, findEntriesForPeriod, serializeEntry } from "@/lib/entries";
 import { getPrisma } from "@/lib/prisma";
+import { defaultContractTemplate } from "@/lib/contract";
 import { sendPendingBookingPush } from "@/lib/push-notifications";
 import { localDateTimeToUtc } from "@/lib/time";
 import { entryInputSchema } from "@/lib/validation";
@@ -83,6 +84,10 @@ export async function POST(request: Request) {
             endsAt,
             totalAmount: new Prisma.Decimal(parsed.data.totalAmount),
             paidAmount: new Prisma.Decimal(parsed.data.paidAmount),
+            contractText: (await prisma.contractTemplate.findUnique({
+              where: { id: 1 },
+              select: { content: true },
+            }))?.content ?? defaultContractTemplate,
             notes: parsed.data.notes,
             createdById: user.id,
           }

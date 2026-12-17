@@ -35,9 +35,18 @@ export async function PATCH(request: Request, context: RouteContext) {
     const prisma = getPrisma();
     const existing = await prisma.calendarEntry.findUnique({
       where: { id },
-      select: { kind: true, totalAmount: true },
+      select: { kind: true, status: true, totalAmount: true },
     });
     if (!existing) return NextResponse.json({ error: "Esta entrada não foi encontrada." }, { status: 404 });
+    const updatingLandlordSignature =
+      parsed.data.holdernesContractSigned !== undefined
+      || parsed.data.josielContractSigned !== undefined;
+    if (updatingLandlordSignature && existing.kind !== EntryKind.BOOKING) {
+      return validationError("Apenas reservas possuem assinaturas de contrato.");
+    }
+    if (updatingLandlordSignature && (existing.status === EntryStatus.CANCELLED || parsed.data.status === "CANCELLED")) {
+      return validationError("Não é possível registrar assinatura em uma reserva cancelada.");
+    }
     if (existing.kind === EntryKind.BLOCK && parsed.data.status !== undefined && parsed.data.status !== "CANCELLED") {
       return validationError("Um bloqueio só pode ser liberado.");
     }
@@ -50,6 +59,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       }
     }
 
+    const signedAt = new Date();
     const entry = await prisma.$transaction(async (transaction) => {
       if (parsed.data.status === "CANCELLED" && existing.kind === EntryKind.BOOKING) {
         await transaction.contractAcceptance.updateMany({
@@ -62,6 +72,12 @@ export async function PATCH(request: Request, context: RouteContext) {
         data: {
           ...(parsed.data.status !== undefined && { status: parsed.data.status as EntryStatus }),
           ...(parsed.data.paidAmount !== undefined && { paidAmount: new Prisma.Decimal(parsed.data.paidAmount) }),
+          ...(parsed.data.holdernesContractSigned !== undefined && {
+            holdernesContractSignedAt: parsed.data.holdernesContractSigned ? signedAt : null,
+          }),
+          ...(parsed.data.josielContractSigned !== undefined && {
+            josielContractSignedAt: parsed.data.josielContractSigned ? signedAt : null,
+          }),
           ...(parsed.data.status === "CANCELLED" && { contractAcceptanceExpiresAt: null }),
         },
         include: { mode: true },
@@ -153,6 +169,8 @@ export async function PUT(request: Request, context: RouteContext) {
           contractAcceptanceExpiresAt: null,
           contractAcceptedAt: null,
           contractAcceptedName: null,
+          holdernesContractSignedAt: null,
+          josielContractSignedAt: null,
         },
         include: { mode: true },
       });

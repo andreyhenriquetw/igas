@@ -1,8 +1,6 @@
 import { jsPDF } from "jspdf";
 import {
-  formatLocalDateKey,
   formatLocalDateTime,
-  getReservationDateKeys,
 } from "@/lib/time";
 import type { CalendarEntryDto } from "@/types/calendar";
 
@@ -13,6 +11,13 @@ const money = new Intl.NumberFormat("pt-BR", {
 
 const landlordName = "Holdernes Carvalho Serrão";
 const landlordCpf = "020.894.192-45";
+
+export const contractLandlords = [
+  { id: "holdernes", name: landlordName, cpf: landlordCpf },
+  { id: "josiel", name: "Josiel Barreto de Lima Júnior", cpf: "707.603.812-91" },
+] as const;
+
+export type ContractLandlord = (typeof contractLandlords)[number];
 
 export type ContractEntryData = Pick<
   CalendarEntryDto,
@@ -78,147 +83,167 @@ function currencyInWords(value: number): string {
 }
 
 function reservationDate(entry: ContractEntryData): string {
-  return `${formatLocalDateTime(entry.startsAt, "dd/MM/yyyy")} (${formatLocalDateTime(entry.startsAt, "EEEE")})`;
+  return `${formatLocalDateTime(entry.startsAt, "dd/MM/yyyy")} (${formatLocalDateTime(entry.startsAt, "EEEE").toLocaleUpperCase("pt-BR")})`;
 }
 
 function checkInTime(entry: ContractEntryData): string {
-  return formatLocalDateTime(entry.startsAt, "HH'h'");
+  return `${formatLocalDateTime(entry.startsAt, "HH")}h`;
 }
 
 function checkOutDate(entry: ContractEntryData): string {
-  return `${formatLocalDateTime(entry.endsAt, "dd/MM/yyyy")} (${formatLocalDateTime(entry.endsAt, "EEEE")})`;
+  return `${formatLocalDateTime(entry.endsAt, "dd/MM/yyyy")} (${formatLocalDateTime(entry.endsAt, "EEEE").toLocaleUpperCase("pt-BR")})`;
 }
 
-function reservationNights(entry: ContractEntryData): string {
-  const nights = getReservationDateKeys(entry.startsAt, entry.endsAt, entry.mode?.code)
-    .map(formatLocalDateKey);
-  return `Noites incluídas (${nights.length}): ${nights.join(", ")}.`;
+function contractModality(entry: ContractEntryData): string {
+  if (entry.mode?.code === "OVERNIGHT") return "DAY-USE + PERNOITE";
+  if (entry.mode?.code === "DAY_USE") return "DAY-USE";
+  return entry.mode?.name.toLocaleUpperCase("pt-BR") ?? "[MODALIDADE]";
 }
 
 function paymentClause(entry: ContractEntryData): string {
-  const totalCents = Math.round((entry.totalAmount ?? 0) * 100);
-  const paidCents = Math.round((entry.paidAmount ?? 0) * 100);
-  const deposit = Math.round(totalCents / 2) / 100;
+  if (entry.totalAmount === null) {
+    return "O valor total da locação e o sinal de 50% serão definidos entre LOCADOR e LOCATÁRIO(A). O valor restante deverá ser pago no check-in.";
+  }
+  const totalCents = Math.round(entry.totalAmount * 100);
+  const depositCents = Math.round(totalCents / 2);
   const total = totalCents / 100;
-  const paid = paidCents / 100;
-  const balance = (totalCents - paidCents) / 100;
-  const startDate = formatLocalDateTime(entry.startsAt, "dd/MM/yyyy");
+  const deposit = depositCents / 100;
+  const balance = (totalCents - depositCents) / 100;
 
-  return `O valor total da locação é de ${money.format(total)} (${currencyInWords(total)}). Para confirmação da reserva, deverá ser pago sinal de 50%, equivalente a ${money.format(deposit)}. Valor já pago: ${money.format(paid)}. O saldo restante de ${money.format(balance)} deverá ser pago no check-in, em ${startDate}.`;
+  return `O valor total da locação é de ${money.format(total)} (${currencyInWords(total)}). Para confirmação da reserva, deverá ser pago sinal de 50%, equivalente a ${money.format(deposit)}. O saldo de ${money.format(balance)} deverá ser pago no check-in.`;
 }
 
 function signatureDate(entry: ContractEntryData): string {
   return `Santarém/PA, ${formatLocalDateTime(entry.createdAt, "d 'de' MMMM 'de' yyyy")}.`;
 }
 
-function signatureColumns(entry: ContractEntryData): [string, string, string] {
+function signatureColumns(entry: ContractEntryData, landlord: ContractLandlord): [string, string, string] {
   return [
-    `${landlordName}\t${entry.guestName || "[NOME DO LOCATÁRIO]"}`,
-    `LOCADOR\tLOCATÁRIO`,
-    `CPF: ${landlordCpf}\tCPF: ${entry.guestCpf || "[CPF NÃO INFORMADO]"}`,
+    `${landlord.name}\t${entry.guestName?.toLocaleUpperCase("pt-BR") || "[NOME DO LOCATÁRIO]"}`,
+    `LOCADOR\tLOCATÁRIO(A)`,
+    `CPF: ${landlord.cpf}\tCPF: ${entry.guestCpf || "[CPF NÃO INFORMADO]"}`,
   ];
 }
 
-export function buildContractText(entry: ContractEntryData): string {
-  const guestName = entry.guestName || "[NOME DO LOCATÁRIO]";
-  const guestCpf = entry.guestCpf || "[CPF NÃO INFORMADO]";
-  const modality = entry.mode?.name.toLocaleUpperCase("pt-BR") ?? "[MODALIDADE]";
-  const signatures = signatureColumns(entry);
-
-  return [
-    "CONTRATO DE LOCAÇÃO — ÍGAS",
+export const defaultContractTemplate = [
+    "CONTRATO DE LOCAÇÃO — ÍGAS BALNEÁRIO",
     "",
     "1. IDENTIFICAÇÃO DAS PARTES",
-    `LOCADOR: ${landlordName}, CPF: ${landlordCpf}.`,
-    `LOCATÁRIO: ${guestName}, CPF: ${guestCpf}.`,
-    `MODALIDADE: ${modality}.`,
+    "LOCADOR: [[LOCADOR_NOME]], CPF: [[LOCADOR_CPF]].",
+    "LOCATÁRIO(A): [[CLIENTE_NOME]], CPF: [[CLIENTE_CPF]].",
+    "MODALIDADE: [[MODALIDADE]].",
     "",
-    "2. OBJETO",
-    "O presente contrato tem por objeto a locação temporária do espaço ÍGAS Balneário, para utilização exclusiva do LOCATÁRIO e de seus convidados, para lazer e confraternização.",
+    "2. PERÍODO, CHECK-IN E CHECK-OUT",
+    "Check-in: [[DATA_CHECKIN]] a partir das [[HORA_CHECKIN]]",
+    "Check-out: [[DATA_CHECKOUT]] até [[HORA_CHECKOUT]]",
     "",
-    "3. PERÍODO, CHECK-IN E CHECK-OUT",
-    `Data da locação: ${reservationDate(entry)}.`,
-    ...(entry.mode?.code === "OVERNIGHT" ? [reservationNights(entry)] : []),
-    `Check-in: a partir das ${checkInTime(entry)}.`,
-    `Check-out: até as ${formatLocalDateTime(entry.endsAt, "HH'h'")} do dia ${checkOutDate(entry)}.`,
+    "VALOR E CONDIÇÕES DE",
+    "PAGAMENTO",
+    "[[CLAUSULA_PAGAMENTO]]",
     "",
-    "4. VALOR E CONDIÇÕES DE PAGAMENTO",
-    paymentClause(entry),
+    "3. CAPACIDADE E UTILIZAÇÃO DO ESPAÇO",
+    "Modalidade Day-Use: disponível para acomodar até 30 (trinta) pessoas, entre adultos e crianças.",
+    "Modalidade Day-Use + Pernoite: disponível para acomodar até 24 (vinte e quatro) pessoas, entre adultos e crianças.",
+    "Obs: Cada quarto possui lotação máxima de 04 pessoas. É expressamente proibida a 5ª pessoa em qualquer quarto, independentemente de ser criança ou adulto.",
+    "As demais pessoas poderão se acomodar na maloca, sendo de responsabilidade de cada uma levar sua própria rede, lençóis e cordas para instalação e utilização.",
     "",
-    "5. CAPACIDADE E UTILIZAÇÃO DO ESPAÇO",
-    "O espaço estará disponível para acomodar até 24 (vinte e quatro) pessoas, entre adultos e crianças.",
-    "Na modalidade pernoite, o espaço dispõe de 2 (dois) quartos, com a seguinte estrutura: 1 (uma) cama de casal, 1 (uma) cama de solteiro e 1 (uma) rede. A ocupação fica limitada a 4 (quatro) pessoas por quarto, respeitando o limite máximo estabelecido.",
-    "O espaço também conta com uma maloca com capacidade para até 16 (dezesseis) redes, oferecendo uma alternativa de acomodação para os hóspedes.",
+    "4. ESTRUTURA DISPONIBILIZA:",
+    "• Área de lazer e churrasqueira;",
+    "• Cozinha completa (geladeira, fogão, botija de gás, liquidificador, sanduicheira, pratos, talheres e panelas);",
+    "• Cervejeira;",
+    "• Smart TV Samsung 55” com controle remoto, YouTube Premium sem anúncios e Globoplay configurados;",
+    "• Decodificador Vivensis;",
+    "• Caixa de som JBL PartyBox 310;",
+    "• Wi-Fi;",
+    "• 10 jogos de mesas;",
+    "• Bilhar;",
+    "• 2 quartos, cada um com 1 cama de casal, 1 cama de solteiro, 1 rede e central de ar;",
+    "• IMPORTANTE — MODALIDADE DAY-USE: OS QUARTOS NÃO SERÃO DISPONIBILIZADOS. Os quartos estarão disponíveis exclusivamente na modalidade DAY-USE + PERNOITE.",
     "",
-    "6. ESTRUTURA DISPONIBILIZADA",
-    "- Área de lazer e churrasqueira;",
-    "- Cozinha completa, geladeira e cervejeira;",
-    "- Smart TV Samsung 55” com controle remoto, YouTube Premium sem anúncios e Globoplay configurados;",
-    "- Decodificador Vivensis, caixa de som JBL PartyBox 310 e Wi-Fi;",
-    "- Liquidificador, 20 pratos, talheres e copos americanos;",
-    "- 10 jogos de mesa, 02 mesas grandes e 05 cadeiras de praia.",
+    "5. RESPONSABILIDADES DO(A) LOCATÁRIO(A) E PROIBIÇÃO DE RETIRADA DE ITENS",
+    "O(A) LOCATÁRIO(A) deverá zelar pelo imóvel, móveis, equipamentos, utensílios e demais itens disponibilizados, responsabilizando-se por danos, perdas ou avarias causados por si ou por seus convidados.",
+    "Atenção: É proibido retirar qualquer utensílio ou item do ÍGAS Balneário no momento da saída, mesmo que temporariamente ou sob qualquer justificativa. Todos os itens deverão permanecer no local, garantindo que o espaço esteja completo e adequado para receber o próximo locatário.",
     "",
-    "7. RESPONSABILIDADES DO LOCATÁRIO",
-    "O LOCATÁRIO deverá zelar pelo imóvel, móveis, equipamentos, utensílios e demais itens disponibilizados, respondendo por danos, perdas ou avarias causados por si ou por seus convidados. Deverá respeitar as regras de conservação, segurança e boa convivência do espaço.",
+    "6. PRESERVAÇÃO DO IGARAPÉ E DAS COMPORTAS",
+    "É proibido encher, secar, represar ou alterar o fluxo do igarapé. O(A) LOCATÁRIO(A) e seus convidados não poderão mexer, abrir, fechar ou alterar as comportas.",
     "",
-    "8. RESPONSABILIDADES DO LOCADOR",
-    "O LOCADOR compromete-se a disponibilizar o espaço no período contratado, em condições adequadas de uso, juntamente com os itens descritos neste contrato, ressalvadas situações de manutenção, caso fortuito ou força maior.",
+    "7. CANCELAMENTO E ALTERAÇÃO DA DATA",
+    "O sinal de 50% garante a exclusividade da data reservada e não será reembolsado em caso de cancelamento ou desistência por iniciativa do(a) LOCATÁRIO(A), podendo, a critério do LOCADOR e conforme disponibilidade, ser convertido em crédito para remarcação. Se o cancelamento ocorrer por iniciativa do LOCADOR, todos os valores pagos serão restituídos integralmente.",
     "",
-    "9. REGRAS DE UTILIZAÇÃO",
-    "O espaço deverá ser utilizado exclusivamente para lazer e confraternização. Não será permitida a prática de atividades ilícitas ou a utilização do local para finalidade diversa da acordada. O LOCATÁRIO deverá orientar seus convidados a respeitar o imóvel, os equipamentos e a vizinhança.",
+    "8. DISPOSIÇÕES GERAIS E ACEITE",
+    "O(A) LOCATÁRIO(A) declara ciência das condições deste contrato. O aceite poderá ocorrer por assinatura via GOV.",
     "",
-    "10. PRESERVAÇÃO DO IGARAPÉ E DAS COMPORTAS",
-    "É proibido encher, secar, represar ou alterar o fluxo do igarapé, bem como manusear as comportas existentes. O LOCATÁRIO será responsável por quaisquer danos decorrentes do descumprimento desta regra.",
+    "9. GELADEIRA DE CONFIANÇA E COMODATO",
+    "O ÍGAS disponibiliza cervejas, refrigerantes e picolés na modalidade de comodato. O(A) LOCATÁRIO(A) será responsável pela conferência dos produtos no check-in, pelo controle do consumo de seus convidados e pela prestação de contas no check-out, realizando o pagamento dos itens consumidos conforme tabela de preços vigente. Os produtos não consumidos deverão permanecer no estabelecimento.",
     "",
-    "11. CANCELAMENTO E ALTERAÇÃO DA DATA",
-    "O sinal de 50% garante a exclusividade da data reservada e não será reembolsado em caso de cancelamento ou desistência por iniciativa do LOCATÁRIO, podendo, a critério do LOCADOR e conforme disponibilidade, ser convertido em crédito para remarcação. Se o cancelamento ocorrer por iniciativa do LOCADOR, todos os valores pagos serão restituídos integralmente.",
-    "",
-    "12. DISPOSIÇÕES GERAIS E ACEITE",
-    "Qualquer alteração deverá ser previamente acordada entre LOCADOR e LOCATÁRIO. Este contrato poderá ser aceito por assinatura ou por manifestação expressa via WhatsApp, servindo a concordância como comprovação de ciência e aceite das condições aqui estabelecidas.",
-    signatureDate(entry),
+    "Santarém/PA, [[DATA_ASSINATURA]].",
     "",
     "________________________________________\t________________________________________",
-    signatures[0],
-    signatures[1],
-    signatures[2],
-    "",
-    "@balneario_igas | (93) 99160-6969 | (93) 99129-3000",
+    "[[LOCADOR_NOME]]\t[[CLIENTE_NOME]]",
+    "LOCADOR\tLOCATÁRIO(A)",
+    "CPF: [[LOCADOR_CPF]]\tCPF: [[CLIENTE_CPF]]",
   ].join("\n");
+
+export function buildContractText(
+  entry: ContractEntryData,
+  landlord: ContractLandlord = contractLandlords[0],
+): string {
+  return personalizeContractText(defaultContractTemplate, entry, landlord);
 }
 
-export function personalizeContractText(contractText: string, entry: CalendarEntryDto): string {
-  if (contractText.startsWith("CONTRATO DE RESERVA\n")) return buildContractText(entry);
+export function personalizeContractText(
+  contractText: string,
+  entry: ContractEntryData,
+  landlord: ContractLandlord = contractLandlords[0],
+): string {
+  if (
+    contractText.startsWith("CONTRATO DE RESERVA\n")
+    || /^2\. OBJETO$/m.test(contractText)
+  ) {
+    return buildContractText(entry, landlord);
+  }
 
-  const signatures = signatureColumns(entry);
-  const lines = contractText
+  const replacements: Record<string, string> = {
+    "[[LOCADOR_NOME]]": landlord.name,
+    "[[LOCADOR_CPF]]": landlord.cpf,
+    "[[CLIENTE_NOME]]": (entry.guestName || "[NOME DO LOCATÁRIO]").toLocaleUpperCase("pt-BR"),
+    "[[CLIENTE_CPF]]": entry.guestCpf || "[CPF NÃO INFORMADO]",
+    "[[MODALIDADE]]": contractModality(entry),
+    "[[DATA_CHECKIN]]": reservationDate(entry),
+    "[[HORA_CHECKIN]]": checkInTime(entry),
+    "[[DATA_CHECKOUT]]": checkOutDate(entry),
+    "[[HORA_CHECKOUT]]": `${formatLocalDateTime(entry.endsAt, "HH")}h`,
+    "[[CLAUSULA_PAGAMENTO]]": paymentClause(entry),
+    "[[DATA_ASSINATURA]]": formatLocalDateTime(entry.createdAt, "d 'de' MMMM 'de' yyyy"),
+  };
+  const personalizedTemplate = Object.entries(replacements).reduce(
+    (text, [placeholder, value]) => text.replaceAll(placeholder, value),
+    contractText,
+  );
+  const signatures = signatureColumns(entry, landlord);
+  const knownLandlordNames = contractLandlords.map((item) => item.name);
+  const lines = personalizedTemplate
     .replace(/\r\n/g, "\n")
     .split("\n")
     .map((line) => {
-      if (line.startsWith("LOCATÁRIO:")) {
-        return `LOCATÁRIO: ${entry.guestName || "[NOME DO LOCATÁRIO]"}, CPF: ${entry.guestCpf || "[CPF NÃO INFORMADO]"}.`;
+      if (line.startsWith("LOCATÁRIO(A):") || line.startsWith("LOCATÁRIO:")) {
+        return `LOCATÁRIO(A): ${(entry.guestName || "[NOME DO LOCATÁRIO]").toLocaleUpperCase("pt-BR")}, CPF: ${entry.guestCpf || "[CPF NÃO INFORMADO]"}.`;
       }
+      if (line.startsWith("LOCADOR:")) return `LOCADOR: ${landlord.name}, CPF: ${landlord.cpf}.`;
       if (line.startsWith("MODALIDADE:")) {
-        return `MODALIDADE: ${entry.mode?.name.toLocaleUpperCase("pt-BR") ?? "[MODALIDADE]"}.`;
+        return `MODALIDADE: ${contractModality(entry)}.`;
       }
-      if (line.startsWith("Data da locação:")) return `Data da locação: ${reservationDate(entry)}.`;
-      if (line.startsWith("Noites incluídas")) {
-        return entry.mode?.code === "OVERNIGHT" ? reservationNights(entry) : "";
-      }
-      if (line.startsWith("Check-in:")) return `Check-in: a partir das ${checkInTime(entry)}.`;
+      if (line.startsWith("Check-in:")) return `Check-in: ${reservationDate(entry)} a partir das ${checkInTime(entry)}`;
       if (line.startsWith("Check-out:")) {
-        return `Check-out: até as ${formatLocalDateTime(entry.endsAt, "HH'h'")} do dia ${checkOutDate(entry)}.`;
+        return `Check-out: ${checkOutDate(entry)} até ${formatLocalDateTime(entry.endsAt, "HH")}h`;
       }
       if (line.startsWith("O valor total da locação é de")) return paymentClause(entry);
       if (line.startsWith("Santarém/PA,")) return signatureDate(entry);
-      if (line.startsWith(`${landlordName}\t`)) return signatures[0];
+      if (knownLandlordNames.some((name) => line.startsWith(`${name}\t`))) return signatures[0];
       if (line.startsWith("LOCADOR\tLOCATÁRIO")) return signatures[1];
-      if (line.startsWith(`CPF: ${landlordCpf}\t`)) return signatures[2];
+      if (/^CPF: [^\t]+\tCPF: /.test(line)) return signatures[2];
       return line;
     });
-  if (entry.mode?.code === "OVERNIGHT" && !lines.some((line) => line.startsWith("Noites incluídas"))) {
-    const dateLineIndex = lines.findIndex((line) => line.startsWith("Data da locação:"));
-    if (dateLineIndex >= 0) lines.splice(dateLineIndex + 1, 0, reservationNights(entry));
-  }
   return lines.join("\n");
 }
 
@@ -226,18 +251,20 @@ export function createContractPdf(
   contractText: string,
   guestName: string,
   signatures?: ContractSignatureData,
+  landlord: ContractLandlord = contractLandlords[0],
 ): jsPDF {
   const pdf = new jsPDF({ format: "a4", unit: "mm" });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
-  const margin = 13;
+  const margin = 11;
   const contentWidth = pageWidth - margin * 2;
-  const compactLayout = Boolean(signatures?.landlordAcceptedAt || signatures?.tenantAcceptedAt);
-  const maxY = pageHeight - 12;
+  const maxY = pageHeight - 9;
   const columnGap = 8;
   let y = margin + 1;
 
   pdf.setProperties({ title: "Contrato de locação — ÍGAS", subject: guestName });
+  pdf.setFillColor(255, 255, 255);
+  pdf.setTextColor(0, 0, 0);
 
   function ensureSpace(height: number) {
     if (y + height > maxY) {
@@ -246,27 +273,38 @@ export function createContractPdf(
     }
   }
 
+  function writeRule(thickness = 0.35) {
+    ensureSpace(2.5);
+    y += 1.6;
+    pdf.setDrawColor(0, 0, 0);
+    pdf.setLineWidth(thickness);
+    pdf.line(margin, y, pageWidth - margin, y);
+    y += 2.2;
+  }
+
   function writeText(text: string, size: number, bold: boolean, centered = false) {
     const fontSize = size;
+    pdf.setTextColor(0, 0, 0);
     pdf.setFont("helvetica", bold ? "bold" : "normal");
     pdf.setFontSize(fontSize);
-    const lineHeight = fontSize * (compactLayout ? 0.42 : 0.43);
+    const lineHeight = fontSize * 0.41;
     const wrapped = pdf.splitTextToSize(text, contentWidth) as string[];
     for (const wrappedLine of wrapped) {
       ensureSpace(lineHeight);
       pdf.text(wrappedLine, centered ? pageWidth / 2 : margin, y, centered ? { align: "center" } : undefined);
       y += lineHeight;
     }
-    y += bold ? (compactLayout ? 1 : 1.1) : (compactLayout ? 0.75 : 0.65);
+    y += bold ? 0.55 : 0.4;
   }
 
-  function writeInlineParts(parts: { text: string; bold: boolean }[], size = 7.5) {
+  function writeInlineParts(parts: { text: string; bold: boolean }[], size = 7.2) {
     const fontSize = size;
-    const lineHeight = fontSize * (compactLayout ? 0.42 : 0.43);
+    const lineHeight = fontSize * 0.41;
     let x = margin;
     ensureSpace(lineHeight);
 
     for (const part of parts) {
+      pdf.setTextColor(0, 0, 0);
       pdf.setFont("helvetica", part.bold ? "bold" : "normal");
       pdf.setFontSize(fontSize);
       const words = part.text.match(/\s+|\S+/g) ?? [];
@@ -284,7 +322,7 @@ export function createContractPdf(
       }
     }
 
-    y += lineHeight + (compactLayout ? 0.75 : 0.65);
+    y += lineHeight + 0.5;
   }
 
   function writePartyLine(label: string, name: string, cpf: string) {
@@ -296,39 +334,16 @@ export function createContractPdf(
     ]);
   }
 
-  function writeEmphasizedText(text: string, terms: string[]) {
-    const parts: { text: string; bold: boolean }[] = [];
-    let remaining = text;
-
-    while (remaining) {
-      const next = terms
-        .map((term) => ({ term, index: remaining.indexOf(term) }))
-        .filter((match) => match.index >= 0)
-        .sort((left, right) => left.index - right.index)[0];
-
-      if (!next) {
-        parts.push({ text: remaining, bold: false });
-        break;
-      }
-
-      if (next.index > 0) parts.push({ text: remaining.slice(0, next.index), bold: false });
-      parts.push({ text: next.term, bold: true });
-      remaining = remaining.slice(next.index + next.term.length);
-    }
-
-    writeInlineParts(parts);
-  }
-
   function writeColumns(line: string) {
     const [left = "", right = ""] = line.split("\t");
     const columnWidth = (contentWidth - columnGap) / 2;
-    const isNameRow = left === landlordName;
-    const isCpfRow = left.startsWith(`CPF: ${landlordCpf}`);
+    const isNameRow = left === landlord.name;
+    const isCpfRow = left.startsWith(`CPF: ${landlord.cpf}`);
     pdf.setFont("helvetica", isNameRow ? "bold" : "normal");
     pdf.setFontSize(7.2);
     const leftLines = pdf.splitTextToSize(left, columnWidth) as string[];
     const rightLines = pdf.splitTextToSize(right, columnWidth) as string[];
-    const lineHeight = 3;
+    const lineHeight = 3.1;
 
     for (let index = 0; index < Math.max(leftLines.length, rightLines.length); index += 1) {
       ensureSpace(lineHeight);
@@ -371,13 +386,6 @@ export function createContractPdf(
     const [leftCpf = "", rightCpf = ""] = cpfLine.split("\t");
     const columnWidth = (contentWidth - columnGap) / 2;
     const rightColumnX = margin + columnWidth + columnGap;
-    const landlordStamp = signatureData?.landlordAcceptedAt
-      ? {
-          title: "Documento aceito eletronicamente",
-          name: landlordName,
-          acceptedAt: signatureData.landlordAcceptedAt,
-        }
-      : null;
     const tenantStamp = signatureData?.tenantAcceptedAt && signatureData.tenantAcceptedName
       ? {
           title: "Documento aceito eletronicamente",
@@ -385,25 +393,20 @@ export function createContractPdf(
           acceptedAt: signatureData.tenantAcceptedAt,
         }
       : null;
-    const landlordNameLines = landlordStamp
-      ? pdf.splitTextToSize(landlordStamp.name, columnWidth - 4) as string[]
-      : [];
     const tenantNameLines = tenantStamp
       ? pdf.splitTextToSize(tenantStamp.name, columnWidth - 4) as string[]
       : [];
-    const landlordDateY = landlordStamp ? 6 + landlordNameLines.length * 3 + 2 : 0;
-    const tenantDateY = tenantStamp ? 6 + tenantNameLines.length * 3 + 2 : 0;
-    const signatureTop = landlordStamp || tenantStamp
-      ? Math.max(landlordDateY, tenantDateY) + 4
-      : 12;
+    const tenantDateY = tenantStamp ? 5 + tenantNameLines.length * 2.5 + 1.5 : 0;
+    const signatureTop = tenantStamp
+      ? tenantDateY + 2
+      : 8;
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8);
+    pdf.setFontSize(7.5);
     const leftNameLines = pdf.splitTextToSize(leftName, columnWidth - 4) as string[];
     const rightNameLines = pdf.splitTextToSize(rightName, columnWidth - 4) as string[];
     const nameLineCount = Math.max(leftNameLines.length, rightNameLines.length);
-    const nameLineHeight = 3.8;
-    const labelOffset = nameLineCount * nameLineHeight + 3;
-    const blockHeight = signatureTop + 8 + labelOffset + 8.5 + 10 + 3;
+    const labelOffset = nameLineCount * 3 + 1.5;
+    const blockHeight = signatureTop + 4.5 + labelOffset + 4.5 + 4.5 + 4;
 
     ensureSpace(blockHeight);
     function writeAcceptanceStamp(
@@ -416,11 +419,11 @@ export function createContractPdf(
       const signatureCenter = columnX + columnWidth / 2;
       pdf.setTextColor(25, 25, 25);
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(7.5);
-      pdf.text(stamp.title, signatureCenter, y + 2.5, { align: "center" });
-      pdf.setFont("helvetica", "bold");
-      pdf.text(nameLines, signatureCenter, y + 6, { align: "center" });
       pdf.setFontSize(7);
+      pdf.text(stamp.title, signatureCenter, y + 2, { align: "center" });
+      pdf.setFont("helvetica", "bold");
+      pdf.text(nameLines, signatureCenter, y + 5, { align: "center" });
+      pdf.setFontSize(6.5);
       pdf.text(
         `Data e horário: ${formatLocalDateTime(stamp.acceptedAt, "dd/MM/yyyy 'às' HH:mm")}`,
         signatureCenter,
@@ -428,14 +431,13 @@ export function createContractPdf(
         { align: "center" },
       );
     }
-    writeAcceptanceStamp(landlordStamp, landlordNameLines, margin, landlordDateY);
     writeAcceptanceStamp(tenantStamp, tenantNameLines, rightColumnX, tenantDateY);
 
     const adjustedLineY = y + signatureTop;
-    const adjustedNameY = adjustedLineY + 8;
+    const adjustedNameY = adjustedLineY + 4.5;
     const adjustedLabelY = adjustedNameY + labelOffset;
-    const adjustedCpfY = adjustedLabelY + 8.5;
-    const adjustedContactY = adjustedCpfY + 10;
+    const adjustedCpfY = adjustedLabelY + 4.5;
+    const adjustedContactY = adjustedCpfY + 4.5;
 
     pdf.setDrawColor(55, 55, 55);
     pdf.setLineWidth(0.18);
@@ -444,23 +446,23 @@ export function createContractPdf(
 
     pdf.setTextColor(25, 25, 25);
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8);
+    pdf.setFontSize(7.5);
     pdf.text(leftNameLines, margin + columnWidth / 2, adjustedNameY, { align: "center" });
     pdf.text(rightNameLines, rightColumnX + columnWidth / 2, adjustedNameY, { align: "center" });
 
-    pdf.setTextColor(237, 119, 32);
+    pdf.setTextColor(25, 25, 25);
     pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(7.5);
+    pdf.setFontSize(7.2);
     pdf.text(leftLabel, margin + columnWidth / 2, adjustedLabelY, { align: "center" });
     pdf.text(rightLabel, rightColumnX + columnWidth / 2, adjustedLabelY, { align: "center" });
 
     pdf.setTextColor(25, 25, 25);
     pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(7.2);
+    pdf.setFontSize(7);
     pdf.text(leftCpf, margin + columnWidth / 2, adjustedCpfY, { align: "center" });
     pdf.text(rightCpf, rightColumnX + columnWidth / 2, adjustedCpfY, { align: "center" });
 
-    pdf.setFontSize(7.5);
+    pdf.setFontSize(6.5);
     pdf.text(contactLine, pageWidth / 2, adjustedContactY, { align: "center" });
     pdf.setTextColor(0, 0, 0);
     pdf.setDrawColor(0, 0, 0);
@@ -482,44 +484,82 @@ export function createContractPdf(
       continue;
     }
 
-    const partyLine = /^(LOCADOR|LOCATÁRIO): (.+), CPF: (.+)\.$/.exec(line);
+    const partyLine = /^(LOCADOR|LOCATÁRIO\(A\)): (.+), CPF: (.+)\.$/.exec(line);
     if (partyLine) {
       writePartyLine(partyLine[1], partyLine[2], partyLine[3]);
       continue;
     }
-    if (line.startsWith("O espaço estará disponível para acomodar")) {
-      writeEmphasizedText(line, ["24 (vinte e quatro) pessoas"]);
-      continue;
-    }
-    if (line.startsWith("Na modalidade pernoite,")) {
-      writeEmphasizedText(line, ["pernoite", "2 (dois) quartos", "4 (quatro) pessoas por quarto"]);
-      continue;
-    }
-    if (line.startsWith("O espaço também conta com uma maloca")) {
-      writeEmphasizedText(line, ["maloca com capacidade para até 16 (dezesseis) redes"]);
-      continue;
-    }
-    if (line.startsWith("Nome: ")) {
-      writeEmphasizedText(line, [line.slice("Nome: ".length)]);
-      continue;
-    }
-    if (line.startsWith("Data e horário: ")) {
-      writeEmphasizedText(line, [line.slice("Data e horário: ".length)]);
+    if (line.startsWith("• ")) {
+      const isImportant = line.includes("IMPORTANTE — MODALIDADE DAY-USE");
+      const fontSize = 7.2;
+      const lineHeight = fontSize * 0.41;
+      const text = line.slice(2);
+      const indent = 3;
+      pdf.setFontSize(fontSize);
+      pdf.setTextColor(isImportant ? 255 : 0, 0, 0);
+      pdf.setFont("helvetica", isImportant ? "bold" : "normal");
+      const wrapped = pdf.splitTextToSize(text, contentWidth - indent) as string[];
+      for (let lineIndex = 0; lineIndex < wrapped.length; lineIndex += 1) {
+        ensureSpace(lineHeight);
+        pdf.text(lineIndex === 0 ? "•" : "", margin, y);
+        pdf.text(wrapped[lineIndex], margin + indent, y);
+        y += lineHeight;
+      }
+      y += 0.5;
+      pdf.setTextColor(0, 0, 0);
+      if (isImportant) writeRule();
       continue;
     }
     if (line.includes("\t")) {
       writeColumns(line);
       continue;
     }
+    const capacityLine = /^(Modalidade Day-Use(?: \+ Pernoite)?: disponível para acomodar até )(.+? pessoas)(, entre adultos e crianças\.)$/.exec(line);
+    if (capacityLine) {
+      writeInlineParts([
+        { text: capacityLine[1], bold: false },
+        { text: capacityLine[2], bold: true },
+        { text: capacityLine[3], bold: false },
+      ]);
+      continue;
+    }
+    if (line.startsWith("Obs:")) {
+      writeInlineParts([
+        { text: "Obs:", bold: true },
+        { text: line.slice("Obs:".length), bold: false },
+      ]);
+      continue;
+    }
     if (!line.trim()) {
-      y += compactLayout ? 1.8 : 1.9;
+      y += 3;
       continue;
     }
 
     const isTitle = index === 0;
-    const isSection = /^\d+\.\s/.test(line);
-    writeText(line, isTitle ? 13 : isSection ? 8.3 : 7.5, isTitle || isSection, isTitle);
-    if (isTitle) y += 8;
+    const isPaymentHeading = line === "VALOR E CONDIÇÕES DE" || line === "PAGAMENTO";
+    const isSection = /^\d+\.\s/.test(line) || isPaymentHeading;
+    const isSignatureDate = line.startsWith("Santarém/PA,");
+    writeText(
+      line,
+      isTitle ? 12 : isPaymentHeading ? 9 : isSection ? 8 : 7.2,
+      isTitle || isSection,
+      isTitle || isSignatureDate,
+    );
+    if (isTitle) y += 4;
+
+    if (
+      line.startsWith("MODALIDADE:")
+      ||       line.startsWith("Check-out:")
+      || line.startsWith("O valor total da locação")
+      || line.startsWith("O valor total da locação e o sinal")
+      || line.startsWith("As demais pessoas")
+      || line.startsWith("Atenção:")
+      || line.startsWith("É proibido encher")
+      || line.startsWith("O sinal de 50% garante")
+      || line.startsWith("O(A) LOCATÁRIO(A) declara")
+    ) {
+      writeRule(line.startsWith("Check-out:") ? 0.8 : 0.35);
+    }
   }
 
   return pdf;
@@ -528,29 +568,20 @@ export function createContractPdf(
 export async function downloadContractPdf(
   contractText: string,
   guestName: string,
-  signatures?: ContractSignatureData,
+  landlord: ContractLandlord = contractLandlords[0],
 ): Promise<void> {
-  const pdf = createContractPdf(contractText, guestName, signatures);
-  await pdf.save(`contrato-${contractFilename(guestName)}.pdf`, {
+  const pdf = createContractPdf(contractText, guestName, undefined, landlord);
+  await pdf.save(`contrato-${contractPdfFilename(guestName)}`, {
     returnPromise: true,
   });
 }
 
-export function downloadAcceptedContractPdf(
-  contractText: string,
-  guestName: string,
-  signatures: ContractSignatureData,
-): void {
-  const pdf = createContractPdf(contractText, guestName, signatures);
-  pdf.save(`contrato-aceito-${contractFilename(guestName)}.pdf`);
-}
-
-function contractFilename(guestName: string): string {
+export function contractPdfFilename(guestName: string): string {
   const filename = guestName
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-zA-Z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .toLowerCase();
-  return filename || "reserva";
+  return `contrato-${filename || "reserva"}.pdf`;
 }

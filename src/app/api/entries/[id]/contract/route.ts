@@ -54,6 +54,8 @@ export async function PUT(request: Request, context: RouteContext) {
           contractAcceptanceExpiresAt: null,
           contractAcceptedAt: null,
           contractAcceptedName: null,
+          holdernesContractSignedAt: null,
+          josielContractSignedAt: null,
         },
         include: { mode: true },
       });

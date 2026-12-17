@@ -865,18 +865,29 @@
   justify-content: space-between;
   gap: 12px;
 }
+.client-calendar-promotion-title {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 5px;
+}
 .client-calendar-promotion-label {
+  display: inline-block;
   color: var(--client-gold-light);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.13em;
 }
-.client-calendar-promotion-heading h4 {
-  margin: 3px 0 0;
-  color: var(--client-text);
-  font-family: "Playfair Display", Georgia, serif;
-  font-size: 17px;
+.client-calendar-promotion-name {
+  display: inline-block;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.035em;
   line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 14px color-mix(in srgb, currentColor 24%, transparent);
 }
 .client-calendar-promotion-close {
   display: grid;
@@ -1133,6 +1144,48 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
 }
+.client-calendar-month-viewport {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.client-calendar-swipe-page {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  width: 100%;
+  pointer-events: none;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.client-calendar-month-viewport.is-swiping .client-calendar-swipe-page {
+  transition: none;
+}
+.client-calendar-month-viewport.is-settling .client-calendar-swipe-page {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.client-calendar-month-view {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.client-calendar-month-view.is-swiping {
+  animation: none !important;
+  transition: none;
+}
+.client-calendar-month-view.is-settling {
+  animation: none !important;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.client-calendar-month-view.slide-next {
+  animation: client-calendar-slide-next 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.client-calendar-month-view.slide-previous {
+  animation: client-calendar-slide-previous 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.client-calendar-month-label.slide-next {
+  animation: client-calendar-label-next 200ms ease-out;
+}
+.client-calendar-month-label.slide-previous {
+  animation: client-calendar-label-previous 200ms ease-out;
+}
 .client-calendar-weekdays {
   margin-bottom: 7px;
   color: var(--client-muted);
@@ -1337,6 +1390,7 @@
 .client-booking-options {
   grid-area: details;
   display: grid;
+  align-content: start;
   gap: 16px;
 }
 .client-booking-options label {
@@ -2230,73 +2284,6 @@
   letter-spacing: 0.1em;
   cursor: pointer;
 }
-.client-contract-overlay {
-  position: fixed;
-  z-index: 3100;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(14, 27, 42, 0.86);
-  backdrop-filter: blur(8px);
-}
-.client-contract-card {
-  width: min(460px, 100%);
-  max-height: 90vh;
-  overflow-y: auto;
-  padding: 28px 24px;
-  border: 1px solid var(--client-border);
-  border-radius: 14px;
-  background: var(--client-secondary);
-  text-align: center;
-  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.32);
-}
-.client-contract-icon {
-  display: grid;
-  width: 56px;
-  height: 56px;
-  place-items: center;
-  margin: 0 auto 13px;
-  border: 1px solid var(--client-border);
-  border-radius: 50%;
-  background: rgba(196, 150, 58, 0.12);
-  color: var(--client-gold);
-}
-.client-contract-card h2 {
-  margin: 0 0 10px;
-  color: var(--client-gold);
-  font-family: "Playfair Display", Georgia, serif;
-  font-size: 24px;
-}
-.client-contract-card > p {
-  margin: 0 0 20px;
-  color: var(--client-muted);
-  font-size: 14px;
-  line-height: 1.6;
-}
-.client-contract-card a {
-  color: var(--client-gold-light);
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.client-contract-download-status {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 8px;
-  color: #a9dec1 !important;
-}
-.client-contract-download-status svg {
-  flex: 0 0 auto;
-  margin-top: 1px;
-}
-.client-contract-error {
-  margin: 12px 0 0 !important;
-  color: #ffaaa5 !important;
-  font-size: 13px;
-}
 .client-success-overlay > div {
   width: min(390px, 100%);
   padding: 28px 24px;
@@ -2319,13 +2306,6 @@
   margin: 8px 0;
   color: var(--client-muted);
   line-height: 1.45;
-}
-.client-success-overlay .client-contract-whatsapp-note {
-  padding: 9px 10px;
-  border: 1px solid var(--client-border);
-  border-radius: 8px;
-  background: rgba(196, 150, 58, 0.08);
-  font-size: 12px;
 }
 .client-whatsapp-contacts {
   display: grid;
@@ -2546,9 +2526,6 @@
   }
   .client-calendar-promotion-slot {
     margin: 10px 0 14px;
-  }
-  .client-calendar-promotion-heading h4 {
-    font-size: 15px;
   }
   .client-calendar-promotion-price strong {
     font-size: 19px;
@@ -3037,6 +3014,50 @@
     }
   }
 
+  @keyframes client-calendar-slide-next {
+    from {
+      opacity: 0.45;
+      transform: translateX(32px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes client-calendar-slide-previous {
+    from {
+      opacity: 0.45;
+      transform: translateX(-32px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes client-calendar-label-next {
+    from {
+      opacity: 0.4;
+      transform: translateX(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes client-calendar-label-previous {
+    from {
+      opacity: 0.4;
+      transform: translateX(-10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
   @keyframes client-feedback-enter {
     from {
       opacity: 0;
@@ -3083,6 +3104,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .client-calendar-swipe-page,
+  .client-calendar-month-view,
+  .client-calendar-month-label {
+    animation: none !important;
+    transition: none !important;
+  }
+
   .client-site [data-motion-state] {
     opacity: 1 !important;
     filter: none !important;
@@ -4151,32 +4179,60 @@ a {
   margin: -8px 0 16px;
   font-size: 12px;
 }
-.contract-signing-help {
-  margin: 10px 0 0;
-  font-size: 12px;
-}
-.acceptance-link-panel {
-  margin-top: 8px;
-}
-.acceptance-link-row {
+.landlord-contract-downloads {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  flex: 1 1 100%;
   gap: 8px;
-  margin-top: 9px;
+  min-width: 100%;
 }
-.acceptance-link-row input {
-  min-width: 0;
-  padding: 10px;
+.landlord-contract-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: 16px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--paper);
-  color: var(--ink);
-  font-size: 12px;
 }
-.acceptance-link-row small {
-  grid-column: 1 / -1;
-  color: var(--muted);
-  font-size: 11px;
+.landlord-contract-row > .button {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+.landlord-contract-signed {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding-left: 2px;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.landlord-contract-signed input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--green-dark);
+}
+.landlord-contract-downloads .form-error,
+.landlord-contract-downloads .report-payment-success {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .landlord-contract-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  .landlord-contract-signed {
+    padding-left: 3px;
+  }
 }
 .contract-textarea {
   min-height: 360px !important;
@@ -10102,10 +10158,6 @@ body {
   margin-top: 16px;
   padding-top: 14px;
 }
-.reservation-details-modal .acceptance-link-panel {
-  margin-top: 14px;
-}
-
 @media (max-width: 480px) {
   .reservation-details-modal {
     padding-left: 14px;
@@ -12569,6 +12621,70 @@ body {
   padding: 0;
   overflow: hidden;
 }
+.special-offer-modal {
+  width: min(100%, 520px);
+  padding: 0;
+  overflow: hidden;
+}
+.contract-template-modal {
+  display: flex;
+  width: min(100%, 900px);
+  max-height: min(92dvh, 960px);
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.contract-template-modal .special-offer-form {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.contract-template-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.contract-template-help code {
+  overflow-wrap: anywhere;
+}
+.special-offer-form {
+  display: grid;
+  gap: 18px;
+  padding: 20px 22px;
+}
+.special-offer-color-field input[type="color"] {
+  width: 64px;
+  height: 42px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.special-offer-preview {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+.special-offer-preview > span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.special-offer-preview > strong {
+  margin-left: 10px;
+  font-size: 16px;
+  font-weight: 900;
+}
+.special-offer-form .pricing-modal-footer {
+  margin: 0 -22px -20px;
+}
 .pricing-modal-header {
   display: flex;
   align-items: flex-start;
@@ -12809,6 +12925,7 @@ body {
 .pricing-modal-footer {
   display: flex;
   justify-content: flex-end;
+  gap: 10px;
   padding: 12px 22px;
   border-top: 1px solid var(--line);
 }
@@ -12852,7 +12969,9 @@ body {
     align-items: flex-end;
     padding: 0;
   }
-  .pricing-modal {
+  .pricing-modal,
+  .special-offer-modal,
+  .contract-template-modal {
     width: 100%;
     max-height: 94dvh;
     border-radius: 19px 19px 0 0;

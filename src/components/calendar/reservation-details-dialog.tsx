@@ -31,16 +31,6 @@ function statusLabel(status: CalendarEntryDto["status"]) {
   }[status];
 }
 
-function acceptanceLabel(entry: CalendarEntryDto) {
-  if (entry.status === "CANCELLED") return "Reserva cancelada";
-  if (entry.contractAcceptanceStatus === "ACCEPTED") {
-    return `Aceito por ${entry.contractAcceptedName ?? entry.guestName}`;
-  }
-  if (entry.contractAcceptanceStatus === "PENDING") return "Aguardando aceite do cliente";
-  if (entry.contractAcceptanceStatus === "EXPIRED") return "Link de aceite expirado";
-  return "Link de aceite ainda não enviado";
-}
-
 export function ReservationDetailsDialog({ entry, error, onClose, children }: Props) {
   const total = entry.totalAmount ?? 0;
   const paid = entry.paidAmount ?? 0;
@@ -101,16 +91,6 @@ export function ReservationDetailsDialog({ entry, error, onClose, children }: Pr
                 <div><small>Pagamento mínimo</small><strong>{minimumPayment}</strong></div>
               </>
             )}
-            <div className="detail-full">
-              <small>Aceite do contrato</small>
-              <strong>{acceptanceLabel(entry)}</strong>
-              {entry.contractAcceptedAt && (
-                <span>{formatLocalDateTime(entry.contractAcceptedAt, "dd/MM/yyyy 'às' HH:mm")}</span>
-              )}
-              {entry.contractAcceptanceStatus === "PENDING" && entry.contractAcceptanceExpiresAt && (
-                <span>Válido até {formatLocalDateTime(entry.contractAcceptanceExpiresAt, "dd/MM/yyyy 'às' HH:mm")}</span>
-              )}
-            </div>
           </div>
         )}
 

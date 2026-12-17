@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { AppHeader } from "@/components/app-header";
 import { DashboardPageTransition } from "@/components/dashboard-page-transition";
 import { ModeSettings } from "@/components/mode-settings";
+import { defaultContractTemplate } from "@/lib/contract";
 import type { ReservationPricing } from "@/lib/reservation-pricing";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { getPrisma } from "@/lib/prisma";
@@ -12,10 +13,11 @@ export default async function ModesPage() {
   const user = await getAuthenticatedUser();
   if (!user) redirect("/login");
   const prisma = getPrisma();
-  const [modes, monthlyRates, weekendRate] = await Promise.all([
+  const [modes, monthlyRates, weekendRate, contractTemplate] = await Promise.all([
     prisma.reservationMode.findMany({ orderBy: { name: "asc" } }),
     prisma.reservationMonthlyRate.findMany({ orderBy: { month: "asc" } }),
     prisma.reservationWeekendRate.findUnique({ where: { id: 1 } }),
+    prisma.contractTemplate.findUnique({ where: { id: 1 }, select: { content: true } }),
   ]);
   if (monthlyRates.length !== 12 || !weekendRate) {
     throw new Error("As configurações de preços ainda não foram inicializadas.");
@@ -36,6 +38,8 @@ export default async function ModesPage() {
           ? null
           : Number(weekendRate.overnightNightPrice),
     },
+    specialOfferName: weekendRate.specialOfferName,
+    specialOfferColor: weekendRate.specialOfferColor,
   };
 
   return (
@@ -53,6 +57,7 @@ export default async function ModesPage() {
           <ModeSettings
             initialModes={modes}
             initialPricing={pricing}
+            initialContractTemplate={contractTemplate?.content ?? defaultContractTemplate}
           />
         </main>
       </DashboardPageTransition>

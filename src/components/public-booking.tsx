@@ -1,18 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type TouchEvent,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
   CircleCheck,
-  Download,
   MapPin,
   X,
 } from "lucide-react";
 import Image from "next/image";
-import { fromZonedTime } from "date-fns-tz";
-import { buildContractText, downloadContractPdf, type ContractEntryData } from "@/lib/contract";
 import {
   changeKey,
   changeMonthKey,
@@ -27,7 +31,6 @@ import {
   OVERNIGHT_MAX_NIGHTS,
 } from "@/lib/overnight";
 import { formatCpf, isValidCpf } from "@/lib/cpf";
-import { TIME_ZONE } from "@/lib/time";
 import { isDateAvailableForMode } from "@/lib/public-availability";
 import {
   calculateReservationPrice,
@@ -257,6 +260,8 @@ export function PublicBooking() {
   const reservationRequestButtonRef = useRef<HTMLButtonElement>(null);
   const bookingModeRef = useRef<HTMLDivElement>(null);
   const calendarPromotionTriggerRef = useRef<HTMLDivElement>(null);
+  const calendarTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const calendarTransitionTimeoutRef = useRef<number | null>(null);
   const hasTrackedClientVisit = useRef(false);
   const [modes, setModes] = useState<Mode[]>([]);
   const [pricing, setPricing] = useState<ReservationPricing | null>(null);
@@ -267,13 +272,13 @@ export function PublicBooking() {
     useState("");
   const [calendarStartMonth] = useState(`${today.slice(0, 7)}-01`);
   const [calendarMonth, setCalendarMonth] = useState(calendarStartMonth);
+  const [calendarSlideDirection, setCalendarSlideDirection] = useState<-1 | 0 | 1>(0);
+  const [calendarSwipeOffset, setCalendarSwipeOffset] = useState(0);
+  const [isCalendarSwiping, setIsCalendarSwiping] = useState(false);
+  const [isCalendarSettling, setIsCalendarSettling] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
-  const [contractStepOpen, setContractStepOpen] = useState(false);
-  const [contractEntry, setContractEntry] = useState<ContractEntryData | null>(null);
-  const [contractDownloadComplete, setContractDownloadComplete] = useState(false);
-  const [contractDownloadError, setContractDownloadError] = useState("");
   const [activeGalleryIndex, setActiveGalleryIndex] = useState<number | null>(
     null,
   );
@@ -299,6 +304,15 @@ export function PublicBooking() {
   useEffect(() => {
     document.documentElement.dataset.theme = "dark";
   }, []);
+
+  useEffect(
+    () => () => {
+      if (calendarTransitionTimeoutRef.current !== null) {
+        window.clearTimeout(calendarTransitionTimeoutRef.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const hero = document.querySelector(".client-hero");
@@ -608,6 +622,14 @@ export function PublicBooking() {
   const availabilityLoading = availability.period !== availabilityPeriod;
   const availabilityError =
     availability.period === availabilityPeriod ? availability.error : "";
+  const swipeMonth = calendarSlideDirection === 0
+    ? calendarMonth
+    : changeMonthKey(calendarMonth, calendarSlideDirection);
+  const swipeMonthBounds = monthBounds(swipeMonth);
+  const swipeCalendarDays = Array.from(
+    { length: swipeMonthBounds.gridDays },
+    (_, index) => changeKey(swipeMonthBounds.gridStart, index),
+  );
   const calendarMonthLabel = new Intl.DateTimeFormat("pt-BR", {
     month: "long",
     year: "numeric",
@@ -802,30 +824,6 @@ export function PublicBooking() {
     setLoading(true);
     setError("");
     try {
-      const startsAt = fromZonedTime(
-        `${date}T${selectedMode.defaultStart}`,
-        TIME_ZONE,
-      );
-      const reservationDuration = selectedMode.code === "OVERNIGHT"
-        ? getOvernightDurationMinutes(overnightDays, selectedMode.defaultStart)
-        : selectedMode.durationMinutes;
-      const endsAt = new Date(startsAt.getTime() + reservationDuration * 60_000);
-      const quotedTotal = calculateReservationPrice(
-        pricing,
-        selectedMode.code === "OVERNIGHT" ? "OVERNIGHT" : "DAY_USE",
-        date,
-        selectedMode.code === "OVERNIGHT" ? overnightDays : 1,
-      );
-      const contractDetails: ContractEntryData = {
-        guestName: guestName.trim(),
-        guestCpf: guestCpf.trim(),
-        startsAt: startsAt.toISOString(),
-        endsAt: endsAt.toISOString(),
-        totalAmount: quotedTotal,
-        paidAmount: 0,
-        createdAt: new Date().toISOString(),
-        mode: { name: selectedMode.name, code: selectedMode.code },
-      };
       const response = await fetch("/api/public/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -846,9 +844,6 @@ export function PublicBooking() {
         throw new Error(
           result.error ?? "Não foi possível solicitar o agendamento.",
         );
-      setContractEntry(contractDetails);
-      setContractDownloadComplete(false);
-      setContractDownloadError("");
       const message = [
         "Olá, ÍGAS! 👋",
         "",
@@ -872,13 +867,11 @@ export function PublicBooking() {
         `📍 Endereço: ${guestAddress.trim()}`,
         ...(notes.trim() ? [`📝 Observações: ${notes.trim()}`] : []),
         "",
-        "📄 Contrato: vou assinar digitalmente pelo Gov.br Assinador (https://assinador.iti.br/) e anexar o PDF assinado nesta conversa.",
-        "",
         "Aguardo a confirmação. Obrigado(a)! 😊",
       ].join("\n");
       setWhatsappMessage(message);
       setBookingOpen(false);
-      setContractStepOpen(true);
+      setSuccessOpen(true);
       setGuestName("");
       setGuestContact("");
       setGuestCpf("");
@@ -892,30 +885,6 @@ export function PublicBooking() {
       );
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function downloadPublicContract() {
-    if (!contractEntry) {
-      setContractDownloadError("Não foi possível preparar o contrato desta solicitação.");
-      return;
-    }
-    try {
-      await downloadContractPdf(
-        buildContractText(contractEntry),
-        contractEntry.guestName ?? "reserva",
-      );
-      setContractDownloadComplete(true);
-      window.setTimeout(() => {
-        setContractStepOpen(false);
-        setSuccessOpen(true);
-      }, 1800);
-    } catch (downloadError) {
-      setContractDownloadError(
-        downloadError instanceof Error
-          ? `Não foi possível baixar o contrato: ${downloadError.message}`
-          : "Não foi possível baixar o contrato.",
-      );
     }
   }
 
@@ -966,7 +935,8 @@ export function PublicBooking() {
     setBookingOpen(true);
   }
 
-  function navigateCalendar(months: number) {
+  function navigateCalendar(months: number, animate = true) {
+    if (calendarTransitionTimeoutRef.current !== null) return;
     const nextMonthKey = changeMonthKey(calendarMonth, months);
     if (
       nextMonthKey < calendarStartMonth ||
@@ -974,6 +944,7 @@ export function PublicBooking() {
     ) {
       return;
     }
+    setCalendarSlideDirection(animate ? (months < 0 ? -1 : 1) : 0);
     const nextBounds = monthBounds(nextMonthKey);
     const nextAvailabilityStart = changeKey(
       nextBounds.gridStart,
@@ -990,6 +961,83 @@ export function PublicBooking() {
     setDismissedPromotionKeys([]);
     setBlockedOvernightSelectionDate("");
     if (!keepCheckIn) clearStaySelection();
+  }
+
+  function handleCalendarTouchStart(event: TouchEvent<HTMLDivElement>) {
+    if (calendarTransitionTimeoutRef.current !== null) return;
+    const touch = event.changedTouches[0];
+    calendarTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    setCalendarSwipeOffset(0);
+    setCalendarSlideDirection(0);
+    setIsCalendarSwiping(false);
+    setIsCalendarSettling(false);
+  }
+
+  function handleCalendarTouchMove(event: TouchEvent<HTMLDivElement>) {
+    const start = calendarTouchStartRef.current;
+    if (!start) return;
+    const touch = event.changedTouches[0];
+    const distanceX = touch.clientX - start.x;
+    const distanceY = touch.clientY - start.y;
+    if (Math.abs(distanceX) <= Math.abs(distanceY) * 1.25) return;
+
+    event.preventDefault();
+    const direction = distanceX < 0 ? 1 : -1;
+    const nextMonthKey = changeMonthKey(calendarMonth, direction);
+    if (
+      nextMonthKey < calendarStartMonth ||
+      nextMonthKey > lastAvailableMonth
+    ) {
+      setIsCalendarSwiping(false);
+      setCalendarSlideDirection(0);
+      setCalendarSwipeOffset(0);
+      return;
+    }
+
+    setIsCalendarSwiping(true);
+    setCalendarSlideDirection(direction);
+    setCalendarSwipeOffset(distanceX);
+  }
+
+  function handleCalendarTouchEnd(event: TouchEvent<HTMLDivElement>) {
+    const start = calendarTouchStartRef.current;
+    calendarTouchStartRef.current = null;
+    if (!start) return;
+
+    const touch = event.changedTouches[0];
+    const distanceX = touch.clientX - start.x;
+    const distanceY = touch.clientY - start.y;
+    if (Math.abs(distanceX) < 48 || Math.abs(distanceX) <= Math.abs(distanceY) * 1.25) {
+      setIsCalendarSwiping(false);
+      setIsCalendarSettling(false);
+      setCalendarSwipeOffset(0);
+      setCalendarSlideDirection(0);
+      return;
+    }
+
+    const direction = distanceX < 0 ? 1 : -1;
+    const nextMonthKey = changeMonthKey(calendarMonth, direction);
+    if (
+      nextMonthKey < calendarStartMonth ||
+      nextMonthKey > lastAvailableMonth
+    ) {
+      setIsCalendarSwiping(false);
+      setIsCalendarSettling(false);
+      setCalendarSwipeOffset(0);
+      setCalendarSlideDirection(0);
+      return;
+    }
+
+    const panelWidth = event.currentTarget.getBoundingClientRect().width;
+    setIsCalendarSwiping(false);
+    setIsCalendarSettling(true);
+    setCalendarSwipeOffset(-direction * panelWidth);
+    calendarTransitionTimeoutRef.current = window.setTimeout(() => {
+      calendarTransitionTimeoutRef.current = null;
+      navigateCalendar(direction, false);
+      setCalendarSwipeOffset(0);
+      setIsCalendarSettling(false);
+    }, 240);
   }
 
   function selectCalendarDate(day: string) {
@@ -1080,10 +1128,6 @@ export function PublicBooking() {
 
   function returnToClientHome() {
     setSuccessOpen(false);
-    setContractStepOpen(false);
-    setContractEntry(null);
-    setContractDownloadComplete(false);
-    setContractDownloadError("");
     setBookingOpen(false);
     setModeId(modes[0]?.id ?? "");
     setDate("");
@@ -1344,7 +1388,12 @@ export function PublicBooking() {
                 >
                   ‹
                 </button>
-                <h3>{calendarMonthLabel}</h3>
+                <h3
+                  key={calendarMonth}
+                  className={`client-calendar-month-label ${calendarSlideDirection < 0 ? "slide-previous" : calendarSlideDirection > 0 ? "slide-next" : ""}`}
+                >
+                  {calendarMonthLabel}
+                </h3>
                 <button
                   type="button"
                   onClick={() => navigateCalendar(1)}
@@ -1363,9 +1412,16 @@ export function PublicBooking() {
                     key={calendarMonth}
                   >
                     <div className="client-calendar-promotion-heading">
-                      <div>
+                      <div className="client-calendar-promotion-title">
                         <span className="client-calendar-promotion-label">OFERTA ESPECIAL</span>
-                        <h4>Tarifas especiais em {calendarMonthLabel}</h4>
+                        {pricing?.specialOfferName && (
+                          <strong
+                            className="client-calendar-promotion-name"
+                            style={{ color: pricing.specialOfferColor ?? "#f5c35f" }}
+                          >
+                            {pricing.specialOfferName}
+                          </strong>
+                        )}
                       </div>
                       <button
                         className="client-calendar-promotion-close"
@@ -1463,14 +1519,78 @@ export function PublicBooking() {
                   </span>
                 </div>
               </div>
-              <div className="client-calendar-weekdays" aria-hidden="true">
-                {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(
-                  (weekday) => (
-                    <span key={weekday}>{weekday}</span>
-                  ),
-                )}
-              </div>
-              <div className="client-calendar-days">
+              <div
+                className={`client-calendar-month-viewport${isCalendarSwiping ? " is-swiping" : ""}${isCalendarSettling ? " is-settling" : ""}`}
+                onTouchStart={handleCalendarTouchStart}
+                onTouchMove={handleCalendarTouchMove}
+                onTouchEnd={handleCalendarTouchEnd}
+                onTouchCancel={() => {
+                  calendarTouchStartRef.current = null;
+                  if (calendarTransitionTimeoutRef.current !== null) {
+                    window.clearTimeout(calendarTransitionTimeoutRef.current);
+                    calendarTransitionTimeoutRef.current = null;
+                  }
+                  setIsCalendarSwiping(false);
+                  setIsCalendarSettling(false);
+                  setCalendarSwipeOffset(0);
+                  setCalendarSlideDirection(0);
+                }}
+              >
+                {(isCalendarSwiping || isCalendarSettling) &&
+                  calendarSlideDirection !== 0 && (
+                    <div
+                      className="client-calendar-swipe-page"
+                      style={{
+                        transform: `translateX(${calendarSlideDirection > 0 ? "100%" : "-100%"}) translateX(${calendarSwipeOffset}px)`,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <div className="client-calendar-weekdays">
+                        {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(
+                          (weekday) => <span key={weekday}>{weekday}</span>,
+                        )}
+                      </div>
+                      <div className="client-calendar-days">
+                        {swipeCalendarDays.map((day) => {
+                          const inMonth = day.slice(0, 7) === swipeMonth.slice(0, 7);
+                          const past = day < today;
+                          const available = !availabilityLoading &&
+                            !availabilityError &&
+                            modes.some((mode) =>
+                              isDateAvailableForMode(day, mode, occupied, 1),
+                            );
+                          const classes = [
+                            "client-calendar-day",
+                            !inMonth && "outside-month",
+                            day === today && "today",
+                            day === date && "selected",
+                            past && "past",
+                            inMonth && !past && !availabilityLoading && !availabilityError
+                              ? available ? "available" : "unavailable"
+                              : "",
+                          ].filter(Boolean).join(" ");
+                          return (
+                            <span className={classes} key={day}>
+                              {Number(day.slice(-2))}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                <div
+                  key={calendarMonth}
+                  className={`client-calendar-month-view ${isCalendarSwiping ? "is-swiping" : ""} ${isCalendarSettling ? "is-settling" : ""} ${calendarSlideDirection < 0 ? "slide-previous" : calendarSlideDirection > 0 ? "slide-next" : ""}`}
+                  style={{ transform: `translateX(${calendarSwipeOffset}px)` }}
+                >
+                  <div className="client-calendar-weekdays" aria-hidden="true">
+                    {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(
+                      (weekday) => (
+                        <span key={weekday}>{weekday}</span>
+                      ),
+                    )}
+                  </div>
+                  <div className="client-calendar-days">
                 {calendarDays.map((day) => {
                   const inMonth = day.slice(0, 7) === calendarMonth.slice(0, 7);
                   const past = day < today;
@@ -1672,7 +1792,9 @@ export function PublicBooking() {
                       {Number(day.slice(-2))}
                     </button>
                   );
-                })}
+                  })}
+                  </div>
+                </div>
               </div>
               <div className="client-calendar-legend">
                 <span>
@@ -2553,46 +2675,6 @@ export function PublicBooking() {
         </div>
       )}
 
-      {contractStepOpen && (
-        <div className="client-contract-overlay" role="dialog" aria-modal="true" aria-labelledby="public-contract-title">
-          <section className="client-contract-card">
-            <span className="client-contract-icon" aria-hidden="true">
-              {contractDownloadComplete ? <CircleCheck size={30} /> : <Download size={30} />}
-            </span>
-            <h2 id="public-contract-title">
-              {contractDownloadComplete ? "Download concluído!" : "Baixe e assine seu contrato"}
-            </h2>
-            <p>
-              Sua solicitação foi registrada. Baixe o contrato em PDF e acesse
-              o serviço oficial{" "}
-              <a href="https://assinador.iti.br/" target="_blank" rel="noreferrer">
-                Gov.br Assinador
-              </a>
-              . Entre com sua conta gov.br, envie o PDF para assinatura digital
-              e depois anexe o documento assinado no WhatsApp para concluir o
-              atendimento.
-            </p>
-            {contractDownloadComplete ? (
-              <p className="client-contract-download-status" role="status" aria-live="polite">
-                <CircleCheck size={17} /> Download concluído. Confira seus arquivos;
-                vamos abrir a etapa de envio em instantes.
-              </p>
-            ) : (
-              <button
-                className="client-modal-submit"
-                type="button"
-                onClick={downloadPublicContract}
-              >
-                <Download size={17} /> Baixar contrato em PDF
-              </button>
-            )}
-            {contractDownloadError && (
-              <p className="client-contract-error" role="alert">{contractDownloadError}</p>
-            )}
-          </section>
-        </div>
-      )}
-
       {successOpen && (
         <div className="client-success-overlay" role="dialog" aria-modal="true">
           <div>
@@ -2604,9 +2686,6 @@ export function PublicBooking() {
             <p>
               Para finalizar sua reserva, escolha com quem deseja enviar as
               últimas informações!
-            </p>
-            <p className="client-contract-whatsapp-note">
-              Anexe à conversa o contrato assinado digitalmente pelo Gov.br Assinador.
             </p>
             <div className="client-whatsapp-contacts">
               {WHATSAPP_CONTACTS.map((contact) => (

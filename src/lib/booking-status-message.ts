@@ -42,24 +42,37 @@ export function buildBookingStatusMessage(
   ];
 
   if (action === "confirm") {
+    const highlightedDetails = [
+      `*Modalidade:* ${entry.mode?.name ?? "Não informada"}`,
+      `*Período:* ${period}`,
+      `*${dateDescription}:* ${includedDates || "Não informado"}`,
+    ];
+    const confirmationTotalCents = totalCents
+      ?? (entry.quotedAmount === null ? null : Math.round(entry.quotedAmount * 100));
     const paymentDetails =
-      totalCents === null
-        ? [
-            "Valor total: a definir com o proprietário.",
-            "Condição de pagamento: sinal de 50% do valor total para confirmar a reserva; os 50% restantes são pagos no check-in.",
-          ]
+      confirmationTotalCents === null
+        ? ["*Valor total:* a definir com o proprietário | *Sinal de 50%:* a definir."]
         : [
-            `Valor total: ${money.format(totalCents / 100)}.`,
-            `Condição de pagamento: sinal de 50% (${money.format(Math.round(totalCents / 2) / 100)}) para confirmar a reserva; os 50% restantes são pagos no check-in.`,
+            `*Valor total: ${money.format(confirmationTotalCents / 100)} | Sinal de 50%: ${money.format(Math.round(confirmationTotalCents / 2) / 100)}.*`,
           ];
 
     return [
-      `Olá, ${guestName}! Seu agendamento no Ígas Balneário foi confirmado.`,
+      `*Olá, ${guestName}! Seu agendamento no Ígas Balneário foi confirmado.*`,
       "",
-      ...reservationDetails,
+      ...highlightedDetails,
       ...paymentDetails,
       "",
-      "Agradecemos pela preferência. Será um prazer receber você!",
+      "*IMPORTANTE – CONFIRMAÇÃO DA RESERVA*",
+      "",
+      "Seu contrato oficial será gerado automaticamente após a confirmação do pagamento do sinal de 50% do valor total da locação.",
+      "",
+      "Após a confirmação do pagamento, seu contrato será emitido para assinatura digital pelo GOV.BR ou com reconhecimento de firma em cartório.",
+      "",
+      "*Atenção:* a reserva somente será considerada confirmada após a identificação do pagamento e a formalização do contrato.",
+      "",
+      "Obrigado por escolher o ÍGAS! Será um prazer receber você.",
+      "",
+      "Realize o pagamento via PIX utilizando a chave disponibilizada abaixo.",
     ].join("\n");
   }
 

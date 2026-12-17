@@ -6,6 +6,8 @@ export type MonthlyReservationRate = {
 
 export type ReservationPricing = {
   months: MonthlyReservationRate[];
+  specialOfferName?: string;
+  specialOfferColor?: string;
   weekend: {
     months: number[];
     daysOfWeek: number[];

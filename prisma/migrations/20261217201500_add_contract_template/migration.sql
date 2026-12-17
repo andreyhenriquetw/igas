@@ -1,0 +1,7 @@
+CREATE TABLE "ContractTemplate" (
+  "id" INTEGER NOT NULL DEFAULT 1,
+  "content" TEXT NOT NULL,
+  "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  CONSTRAINT "ContractTemplate_pkey" PRIMARY KEY ("id")
+);

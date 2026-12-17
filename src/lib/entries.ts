@@ -24,6 +24,8 @@ export function serializeEntry(
     paidAmount: entry.paidAmount ? Number(entry.paidAmount.toString()) : null,
     contractAcceptanceStatus,
     contractAcceptanceExpiresAt: entry.contractAcceptanceExpiresAt?.toISOString() ?? null,
+    holdernesContractSignedAt: entry.holdernesContractSignedAt?.toISOString() ?? null,
+    josielContractSignedAt: entry.josielContractSignedAt?.toISOString() ?? null,
     landlordAcceptedAt: getLandlordAcceptedAt(entry.kind, entry.createdAt),
     contractAcceptedAt: entry.contractAcceptedAt?.toISOString() ?? null,
     createdAt: entry.createdAt.toISOString(),

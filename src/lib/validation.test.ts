@@ -5,6 +5,7 @@ import {
   entryInputSchema,
   entryPatchSchema,
   reservationPricingInputSchema,
+  specialOfferSettingsInputSchema,
 } from "./validation";
 
 const validBooking = {
@@ -62,6 +63,9 @@ test("valida atualização parcial do pagamento da reserva", () => {
   assert.equal(entryPatchSchema.safeParse({ paidAmount: 0 }).success, true);
   assert.equal(entryPatchSchema.safeParse({ paidAmount: 400 }).success, true);
   assert.equal(entryPatchSchema.safeParse({ status: "CONFIRMED" }).success, true);
+  assert.equal(entryPatchSchema.safeParse({ holdernesContractSigned: true }).success, true);
+  assert.equal(entryPatchSchema.safeParse({ josielContractSigned: false }).success, true);
+  assert.equal(entryPatchSchema.safeParse({ holdernesContractSigned: "true" }).success, false);
   assert.equal(entryPatchSchema.safeParse({ paidAmount: -1 }).success, false);
   assert.equal(entryPatchSchema.safeParse({}).success, false);
 });
@@ -134,4 +138,13 @@ test("validates all monthly prices and optional weekend overrides", () => {
     }).success,
     false,
   );
+});
+
+test("validates special offer name and hex color", () => {
+  assert.equal(specialOfferSettingsInputSchema.safeParse({ name: "Glaucia", color: "#e9a323" }).success, true);
+  const trimmed = specialOfferSettingsInputSchema.safeParse({ name: "  Dia dos Pais  ", color: "#AABBCC" });
+  assert.equal(trimmed.success, true);
+  if (trimmed.success) assert.equal(trimmed.data.name, "Dia dos Pais");
+  assert.equal(specialOfferSettingsInputSchema.safeParse({ name: "Oferta", color: "red" }).success, false);
+  assert.equal(specialOfferSettingsInputSchema.safeParse({ name: "x".repeat(61), color: "#112233" }).success, false);
 });

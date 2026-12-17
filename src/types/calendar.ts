@@ -27,6 +27,8 @@ export type CalendarEntryDto = {
   totalAmount: number | null;
   paidAmount: number | null;
   contractStatus: ContractStatus;
+  holdernesContractSignedAt: string | null;
+  josielContractSignedAt: string | null;
   contractAcceptanceStatus: ContractAcceptanceStatus;
   contractAcceptanceExpiresAt: string | null;
   landlordAcceptedAt: string | null;
