@@ -1153,7 +1153,7 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
                 <button className="icon-button" type="button" onClick={() => { setError(""); setModal("details"); }} aria-label="Voltar aos detalhes"><X size={20} /></button>
               </div>
               <p className="muted contract-help">
-                As edições são salvas e usadas no PDF. A data no rodapé acompanha automaticamente a data da reserva.
+                As edições são salvas e usadas no PDF. A data do rodapé é atualizada para o dia em que o contrato é gerado.
               </p>
               <form className="form-stack modal-form" onSubmit={saveContract}>
                 <label className="field">

@@ -8,6 +8,7 @@ import {
   defaultContractTemplate,
   personalizeContractText,
 } from "./contract";
+import { formatLocalDateTime } from "./time";
 import type { CalendarEntryDto } from "@/types/calendar";
 
 const entry: CalendarEntryDto = {
@@ -54,7 +55,7 @@ test("monta o novo modelo de contrato com os dados e valores da reserva", () => 
   assert.match(contract, /MODALIDADE: DAY-USE/);
   assert.match(contract, /Check-in: 20\/11\/2026 \(SEXTA-FEIRA\) a partir das 08h/);
   assert.match(contract, /Check-out: 20\/11\/2026 \(SEXTA-FEIRA\) até 20h/);
-  assert.match(contract, /Santarém\/PA, 20 de novembro de 2026\./);
+  assert.match(contract, new RegExp(`Santarém/PA, ${formatLocalDateTime(new Date(), "d 'de' MMMM 'de' yyyy")}\\.`));
   assert.match(contract, /R\$\u00a0800,00 \(oitocentos reais\)/);
   assert.match(contract, /sinal de 50%, equivalente a R\$\u00a0400,00/);
   assert.match(contract, /O saldo de R\$\u00a0400,00 deverá ser pago no check-in/);
@@ -150,7 +151,8 @@ test("mantém as edições do contrato e atualiza a data final conforme a reserv
   const personalized = personalizeContractText(savedText, updatedEntry);
   assert.match(personalized, /Check-in: 30\/12\/2026 \(QUARTA-FEIRA\) a partir das 08h/);
   assert.match(personalized, /Check-out: 02\/01\/2027 \(SÁBADO\) até 08h/);
-  assert.match(personalized, /Santarém\/PA, 25 de dezembro de 2026\./);
+  const generatedDate = formatLocalDateTime(new Date(), "d 'de' MMMM 'de' yyyy");
+  assert.match(personalized, new RegExp(`Santarém/PA, ${generatedDate}\\.`));
   assert.match(personalized, /É proibida a ocupação acima de quatro pessoas por quarto/);
   assert.match(personalized, /LOCATÁRIO\(A\): JOÃO DA SILVA, CPF: 529\.982\.247-25/);
   assert.doesNotMatch(personalized, /Santarém\/PA, 16 de janeiro de 2027\./);

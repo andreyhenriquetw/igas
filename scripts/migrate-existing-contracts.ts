@@ -22,6 +22,10 @@ function isSignedOrAccepted(entry: {
   );
 }
 
+function withoutGeneratedDate(text: string | null): string {
+  return (text ?? "").replace(/^Santarém\/PA,[^\r\n]*/gm, "Santarém/PA, [[DATA_ASSINATURA]].");
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.some((argument) => argument !== "--apply")) {
@@ -43,7 +47,7 @@ async function main() {
     const protectedBookings = bookings.filter(isSignedOrAccepted);
     const unsignedBookings = bookings.filter((entry) => !isSignedOrAccepted(entry));
     const needingUpdate = unsignedBookings.filter(
-      (entry) => entry.contractText !== buildContractText(serializeEntry(entry)),
+      (entry) => withoutGeneratedDate(entry.contractText) !== withoutGeneratedDate(buildContractText(serializeEntry(entry))),
     );
 
     console.log(
@@ -73,7 +77,7 @@ async function main() {
         }
 
         const contractText = buildContractText(serializeEntry(current));
-        if (current.contractText === contractText) return "skipped";
+        if (withoutGeneratedDate(current.contractText) === withoutGeneratedDate(contractText)) return "skipped";
 
         await transaction.contractAcceptance.updateMany({
           where: { entryId: current.id, acceptedAt: null, revokedAt: null },

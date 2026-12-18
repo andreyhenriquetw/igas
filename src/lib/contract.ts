@@ -113,8 +113,8 @@ function paymentClause(entry: ContractEntryData): string {
   return `O valor total da locação é de ${money.format(total)} (${currencyInWords(total)}). Para confirmação da reserva, deverá ser pago sinal de 50%, equivalente a ${money.format(deposit)}. O saldo de ${money.format(balance)} deverá ser pago no check-in.`;
 }
 
-function signatureDate(entry: ContractEntryData): string {
-  return `Santarém/PA, ${formatLocalDateTime(entry.startsAt, "d 'de' MMMM 'de' yyyy")}.`;
+function signatureDate(generatedAt: Date): string {
+  return `Santarém/PA, ${formatLocalDateTime(generatedAt, "d 'de' MMMM 'de' yyyy")}.`;
 }
 
 export const defaultContractTemplate = [
@@ -188,6 +188,8 @@ export function personalizeContractText(
   entry: ContractEntryData,
   landlord: ContractLandlord = contractLandlords[0],
 ): string {
+  const generatedAt = new Date();
+  const generatedDate = formatLocalDateTime(generatedAt, "d 'de' MMMM 'de' yyyy");
   const replacements: Record<string, string> = {
     "[[LOCADOR_NOME]]": landlord.name,
     "[[LOCADOR_CPF]]": landlord.cpf,
@@ -199,13 +201,13 @@ export function personalizeContractText(
     "[[DATA_CHECKOUT]]": checkOutDate(entry),
     "[[HORA_CHECKOUT]]": `${formatLocalDateTime(entry.endsAt, "HH")}h`,
     "[[CLAUSULA_PAGAMENTO]]": paymentClause(entry),
-    "[[DATA_ASSINATURA]]": formatLocalDateTime(entry.startsAt, "d 'de' MMMM 'de' yyyy"),
+    "[[DATA_ASSINATURA]]": generatedDate,
   };
   const personalizedText = Object.entries(replacements).reduce(
     (text, [placeholder, value]) => text.replaceAll(placeholder, value),
     contractText,
   );
-  return personalizedText.replace(/^Santarém\/PA,[^\r\n]*/gm, signatureDate(entry));
+  return personalizedText.replace(/^Santarém\/PA,[^\r\n]*/gm, signatureDate(generatedAt));
 }
 
 export function createContractPdf(
@@ -532,7 +534,7 @@ export async function downloadContractPdf(
   landlord: ContractLandlord = contractLandlords[0],
 ): Promise<void> {
   const pdf = createContractPdf(contractText, guestName, undefined, landlord);
-  await pdf.save(`contrato-${contractPdfFilename(guestName)}`, {
+  await pdf.save(contractPdfFilename(guestName), {
     returnPromise: true,
   });
 }
