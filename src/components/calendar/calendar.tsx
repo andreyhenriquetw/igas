@@ -41,10 +41,7 @@ import {
   localDateTimeToUtc,
   localDayBoundaryToUtc,
 } from "@/lib/time";
-import {
-  buildContractText,
-  personalizeContractText,
-} from "@/lib/contract";
+import { buildContractText, personalizeContractText } from "@/lib/contract";
 import { LandlordContractDownloads } from "@/components/landlord-contract-downloads";
 import { ReservationDetailsDialog } from "@/components/calendar/reservation-details-dialog";
 import { PendingBookingBadge } from "@/components/pending-booking-badge";
@@ -1156,7 +1153,7 @@ export function Calendar({ initialEntries, modes, storageNamespace }: Props) {
                 <button className="icon-button" type="button" onClick={() => { setError(""); setModal("details"); }} aria-label="Voltar aos detalhes"><X size={20} /></button>
               </div>
               <p className="muted contract-help">
-                Revise as condições do estabelecimento. Nome, CPF, modalidade, datas, horários e valores são atualizados automaticamente com os dados desta reserva.
+                As edições são salvas e usadas no PDF. A data no rodapé acompanha automaticamente a data da reserva.
               </p>
               <form className="form-stack modal-form" onSubmit={saveContract}>
                 <label className="field">

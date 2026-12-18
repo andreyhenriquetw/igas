@@ -12,7 +12,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:status": "prisma migrate status",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "contracts:migrate-existing": "tsx scripts/migrate-existing-contracts.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",

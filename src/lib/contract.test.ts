@@ -54,6 +54,7 @@ test("monta o novo modelo de contrato com os dados e valores da reserva", () => 
   assert.match(contract, /MODALIDADE: DAY-USE/);
   assert.match(contract, /Check-in: 20\/11\/2026 \(SEXTA-FEIRA\) a partir das 08h/);
   assert.match(contract, /Check-out: 20\/11\/2026 \(SEXTA-FEIRA\) até 20h/);
+  assert.match(contract, /Santarém\/PA, 20 de novembro de 2026\./);
   assert.match(contract, /R\$\u00a0800,00 \(oitocentos reais\)/);
   assert.match(contract, /sinal de 50%, equivalente a R\$\u00a0400,00/);
   assert.match(contract, /O saldo de R\$\u00a0400,00 deverá ser pago no check-in/);
@@ -102,8 +103,7 @@ test("destaca em negrito a capacidade e o rótulo de observação no PDF", () =>
 });
 
 test("personaliza o contrato salvo com o nome e CPF de cada locador", () => {
-  const holdernesContract = buildContractText(entry);
-  const josielContract = personalizeContractText(holdernesContract, entry, contractLandlords[1]);
+  const josielContract = buildContractText(entry, contractLandlords[1]);
   const pdf = createContractPdf(josielContract, "João da Silva", undefined, contractLandlords[1]);
   const output = pdf.output();
 
@@ -120,11 +120,21 @@ test("nomeia o PDF do contrato com o nome do cliente, sem adicionar o locador", 
   assert.equal(contractPdfFilename("João da Silva"), "contrato-joao-da-silva.pdf");
 });
 
-test("atualiza os dados variáveis em um contrato salvo e preserva as condições editadas", () => {
-  const savedText = buildContractText(entry).replace(
-    "É expressamente proibida a 5ª pessoa em qualquer quarto",
-    "É proibida a ocupação acima de quatro pessoas por quarto",
-  );
+test("mantém as edições do contrato e atualiza a data final conforme a reserva", () => {
+  const savedText = buildContractText(entry)
+    .replace(
+      "Check-in: 20/11/2026 (SEXTA-FEIRA) a partir das 08h",
+      "Check-in: 30/12/2026 (QUARTA-FEIRA) a partir das 08h",
+    )
+    .replace(
+      "Check-out: 20/11/2026 (SEXTA-FEIRA) até 20h",
+      "Check-out: 02/01/2027 (SÁBADO) até 08h",
+    )
+    .replace(
+      "É expressamente proibida a 5ª pessoa em qualquer quarto",
+      "É proibida a ocupação acima de quatro pessoas por quarto",
+    )
+    .replace(/Santarém\/PA, .+\./, "Santarém/PA, 16 de janeiro de 2027.");
   const updatedEntry: CalendarEntryDto = {
     ...entry,
     guestName: "Maria Oliveira",
@@ -138,22 +148,18 @@ test("atualiza os dados variáveis em um contrato salvo e preserva as condiçõe
   };
 
   const personalized = personalizeContractText(savedText, updatedEntry);
-  assert.match(personalized, /LOCATÁRIO\(A\): MARIA OLIVEIRA, CPF: 123\.456\.789-09/);
-  assert.match(personalized, /MODALIDADE: DAY-USE \+ PERNOITE/);
-  assert.match(personalized, /Check-in: 25\/12\/2026 \(SEXTA-FEIRA\) a partir das 08h/);
-  assert.match(personalized, /Check-out: 28\/12\/2026 \(SEGUNDA-FEIRA\) até 08h/);
-  assert.match(personalized, /R\$\u00a01\.500,00 \(mil e quinhentos reais\)/);
-  assert.match(personalized, /Holdernes Carvalho Serrão\tMARIA OLIVEIRA/);
+  assert.match(personalized, /Check-in: 30\/12\/2026 \(QUARTA-FEIRA\) a partir das 08h/);
+  assert.match(personalized, /Check-out: 02\/01\/2027 \(SÁBADO\) até 08h/);
+  assert.match(personalized, /Santarém\/PA, 25 de dezembro de 2026\./);
   assert.match(personalized, /É proibida a ocupação acima de quatro pessoas por quarto/);
-  assert.doesNotMatch(personalized, /João da Silva/);
+  assert.match(personalized, /LOCATÁRIO\(A\): JOÃO DA SILVA, CPF: 529\.982\.247-25/);
+  assert.doesNotMatch(personalized, /Santarém\/PA, 16 de janeiro de 2027\./);
 });
 
-test("substitui o modelo antigo salvo pelo novo contrato personalizado", () => {
+test("preserva contratos salvos sem placeholders em vez de reconstruí-los", () => {
   const oldContract = "CONTRATO DE LOCAÇÃO — ÍGAS\n\n1. IDENTIFICAÇÃO\n\n2. OBJETO\nTexto antigo";
   const contract = personalizeContractText(oldContract, entry);
-  assert.match(contract, /CONTRATO DE LOCAÇÃO — ÍGAS BALNEÁRIO/);
-  assert.match(contract, /LOCATÁRIO\(A\): JOÃO DA SILVA/);
-  assert.doesNotMatch(contract, /2\. OBJETO/);
+  assert.equal(contract, oldContract);
 });
 
 test("mostra o aceite digital apenas do locatário e deixa a assinatura do locador em branco", () => {

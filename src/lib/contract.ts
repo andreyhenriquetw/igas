@@ -114,15 +114,7 @@ function paymentClause(entry: ContractEntryData): string {
 }
 
 function signatureDate(entry: ContractEntryData): string {
-  return `Santarém/PA, ${formatLocalDateTime(entry.createdAt, "d 'de' MMMM 'de' yyyy")}.`;
-}
-
-function signatureColumns(entry: ContractEntryData, landlord: ContractLandlord): [string, string, string] {
-  return [
-    `${landlord.name}\t${entry.guestName?.toLocaleUpperCase("pt-BR") || "[NOME DO LOCATÁRIO]"}`,
-    `LOCADOR\tLOCATÁRIO(A)`,
-    `CPF: ${landlord.cpf}\tCPF: ${entry.guestCpf || "[CPF NÃO INFORMADO]"}`,
-  ];
+  return `Santarém/PA, ${formatLocalDateTime(entry.startsAt, "d 'de' MMMM 'de' yyyy")}.`;
 }
 
 export const defaultContractTemplate = [
@@ -196,13 +188,6 @@ export function personalizeContractText(
   entry: ContractEntryData,
   landlord: ContractLandlord = contractLandlords[0],
 ): string {
-  if (
-    contractText.startsWith("CONTRATO DE RESERVA\n")
-    || /^2\. OBJETO$/m.test(contractText)
-  ) {
-    return buildContractText(entry, landlord);
-  }
-
   const replacements: Record<string, string> = {
     "[[LOCADOR_NOME]]": landlord.name,
     "[[LOCADOR_CPF]]": landlord.cpf,
@@ -214,37 +199,13 @@ export function personalizeContractText(
     "[[DATA_CHECKOUT]]": checkOutDate(entry),
     "[[HORA_CHECKOUT]]": `${formatLocalDateTime(entry.endsAt, "HH")}h`,
     "[[CLAUSULA_PAGAMENTO]]": paymentClause(entry),
-    "[[DATA_ASSINATURA]]": formatLocalDateTime(entry.createdAt, "d 'de' MMMM 'de' yyyy"),
+    "[[DATA_ASSINATURA]]": formatLocalDateTime(entry.startsAt, "d 'de' MMMM 'de' yyyy"),
   };
-  const personalizedTemplate = Object.entries(replacements).reduce(
+  const personalizedText = Object.entries(replacements).reduce(
     (text, [placeholder, value]) => text.replaceAll(placeholder, value),
     contractText,
   );
-  const signatures = signatureColumns(entry, landlord);
-  const knownLandlordNames = contractLandlords.map((item) => item.name);
-  const lines = personalizedTemplate
-    .replace(/\r\n/g, "\n")
-    .split("\n")
-    .map((line) => {
-      if (line.startsWith("LOCATÁRIO(A):") || line.startsWith("LOCATÁRIO:")) {
-        return `LOCATÁRIO(A): ${(entry.guestName || "[NOME DO LOCATÁRIO]").toLocaleUpperCase("pt-BR")}, CPF: ${entry.guestCpf || "[CPF NÃO INFORMADO]"}.`;
-      }
-      if (line.startsWith("LOCADOR:")) return `LOCADOR: ${landlord.name}, CPF: ${landlord.cpf}.`;
-      if (line.startsWith("MODALIDADE:")) {
-        return `MODALIDADE: ${contractModality(entry)}.`;
-      }
-      if (line.startsWith("Check-in:")) return `Check-in: ${reservationDate(entry)} a partir das ${checkInTime(entry)}`;
-      if (line.startsWith("Check-out:")) {
-        return `Check-out: ${checkOutDate(entry)} até ${formatLocalDateTime(entry.endsAt, "HH")}h`;
-      }
-      if (line.startsWith("O valor total da locação é de")) return paymentClause(entry);
-      if (line.startsWith("Santarém/PA,")) return signatureDate(entry);
-      if (knownLandlordNames.some((name) => line.startsWith(`${name}\t`))) return signatures[0];
-      if (line.startsWith("LOCADOR\tLOCATÁRIO")) return signatures[1];
-      if (/^CPF: [^\t]+\tCPF: /.test(line)) return signatures[2];
-      return line;
-    });
-  return lines.join("\n");
+  return personalizedText.replace(/^Santarém\/PA,[^\r\n]*/gm, signatureDate(entry));
 }
 
 export function createContractPdf(

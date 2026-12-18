@@ -10,10 +10,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { BookingWhatsAppDialog } from "@/components/booking-whatsapp-dialog";
 import { ReservationDetailsDialog } from "@/components/calendar/reservation-details-dialog";
 import type { BookingWhatsAppAction } from "@/lib/booking-status-message";
-import {
-  buildContractText,
-  personalizeContractText,
-} from "@/lib/contract";
+import { buildContractText, personalizeContractText } from "@/lib/contract";
 import { LandlordContractDownloads } from "@/components/landlord-contract-downloads";
 import {
   formatLocalDateKey,
@@ -230,7 +227,7 @@ export function ReportReservationDialog({ entryId, onClose, onSaved }: Props) {
             </button>
           </div>
           <p className="muted contract-help">
-            Revise as condições do estabelecimento. Os dados da reserva são atualizados automaticamente no contrato.
+            As edições são salvas e usadas no PDF. A data no rodapé acompanha automaticamente a data da reserva.
           </p>
           <form className="form-stack modal-form" onSubmit={saveContract}>
             <label className="field">
