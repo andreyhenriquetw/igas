@@ -66,6 +66,8 @@ model ReservationWeekendRate {
   targetingMode       String   @default("WEEKDAYS") @db.VarChar(20)
   targetYear          Int?
   specialDates        String[] @default([])
+  offerNamesByMonth   String[] @default(["", "", "", "", "", "", "", "", "", "", "", ""])
+  offerColorsByMonth  String[] @default(["#f5c35f", "#f5c35f", "#f5c35f", "#f5c35f", "#f5c35f", "#f5c35f", "#f5c35f", "#f5c35f", "#f5c35f", "#f5c35f", "#f5c35f", "#f5c35f"])
   dayUsePrice         Decimal? @db.Decimal(10, 2)
   overnightNightPrice Decimal? @db.Decimal(10, 2)
   specialOfferName    String   @default("") @db.VarChar(60)

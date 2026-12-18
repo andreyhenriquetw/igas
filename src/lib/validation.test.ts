@@ -78,6 +78,11 @@ test("aceita senhas de 6 caracteres e rejeita as menores", () => {
 
 test("validates all monthly prices and optional weekend overrides", () => {
   const pricing = {
+    specialOfferColor: "#e9a323",
+    offerNamesByMonth: Array.from({ length: 12 }, (_, index) =>
+      index === 0 ? "Oferta de janeiro" : "",
+    ),
+    offerColorsByMonth: Array(12).fill("#f5c35f"),
     months: Array.from({ length: 12 }, (_, index) => ({
       month: index + 1,
       dayUsePrice: 650,
@@ -95,6 +100,41 @@ test("validates all monthly prices and optional weekend overrides", () => {
   };
 
   assert.equal(reservationPricingInputSchema.safeParse(pricing).success, true);
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      offerNamesByMonth: Array(12).fill("x".repeat(61)),
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      offerNamesByMonth: ["Janeiro"],
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      offerColorsByMonth: ["#fff000"],
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      offerColorsByMonth: [...Array(11).fill("#f5c35f"), "yellow"],
+    }).success,
+    false,
+  );
+  assert.equal(
+    reservationPricingInputSchema.safeParse({
+      ...pricing,
+      specialOfferColor: "amarelo",
+    }).success,
+    false,
+  );
   const legacyWeekend = {
     months: pricing.weekend.months,
     daysOfWeek: pricing.weekend.daysOfWeek,

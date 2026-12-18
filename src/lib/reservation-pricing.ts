@@ -6,7 +6,8 @@ export type MonthlyReservationRate = {
 
 export type ReservationPricing = {
   months: MonthlyReservationRate[];
-  specialOfferName?: string;
+  offerNamesByMonth?: string[];
+  offerColorsByMonth?: string[];
   specialOfferColor?: string;
   weekend: {
     months: number[];
@@ -20,6 +21,16 @@ export type ReservationPricing = {
 };
 
 export type PricedModeCode = "DAY_USE" | "OVERNIGHT";
+
+export function getOfferNameForDate(pricing: ReservationPricing, dateKey: string): string {
+  const date = getDateParts(dateKey);
+  return pricing.offerNamesByMonth?.[date.getUTCMonth()]?.trim() ?? "";
+}
+
+export function getOfferColorForDate(pricing: ReservationPricing, dateKey: string): string {
+  const date = getDateParts(dateKey);
+  return pricing.offerColorsByMonth?.[date.getUTCMonth()] ?? pricing.specialOfferColor ?? "#f5c35f";
+}
 
 export function isSpecialRateDate(pricing: ReservationPricing, dateKey: string): boolean {
   const date = getDateParts(dateKey);

@@ -135,6 +135,15 @@ const weekendPricingInputSchema = z.object({
 });
 
 export const reservationPricingInputSchema = z.object({
+  specialOfferColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Escolha uma cor válida.").optional(),
+  offerNamesByMonth: z
+    .array(z.string().trim().max(60, "O nome da oferta deve ter até 60 caracteres."))
+    .length(12, "Informe um nome para cada mês.")
+    .optional(),
+  offerColorsByMonth: z
+    .array(z.string().regex(/^#[0-9a-fA-F]{6}$/, "Escolha uma cor válida para cada mês."))
+    .length(12, "Informe uma cor para cada mês.")
+    .optional(),
   months: z
     .array(
       z.object({

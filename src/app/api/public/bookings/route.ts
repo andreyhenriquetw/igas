@@ -134,7 +134,8 @@ export async function GET(request: Request) {
             ? null
             : Number(weekendRate.overnightNightPrice),
       },
-      specialOfferName: weekendRate.specialOfferName,
+      offerNamesByMonth: weekendRate.offerNamesByMonth,
+      offerColorsByMonth: weekendRate.offerColorsByMonth,
       specialOfferColor: weekendRate.specialOfferColor,
     },
     occupied,

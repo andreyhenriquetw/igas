@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   calculateReservationPrice,
+  getOfferColorForDate,
+  getOfferNameForDate,
   type ReservationPricing,
 } from "./reservation-pricing";
 
@@ -11,6 +13,12 @@ const pricing: ReservationPricing = {
     dayUsePrice: [1, 7, 9, 11, 12].includes(index + 1) ? 800 : 650,
     overnightNightPrice: [1, 7, 9, 11, 12].includes(index + 1) ? 1500 : 1300,
   })),
+  offerNamesByMonth: Array.from({ length: 12 }, (_, index) =>
+    index === 0 ? "Ano Novo" : index === 9 ? "Dia das Crianças" : "",
+  ),
+  offerColorsByMonth: Array.from({ length: 12 }, (_, index) =>
+    index === 0 ? "#ff0000" : index === 9 ? "#00aa00" : "#f5c35f",
+  ),
   weekend: {
     months: Array.from({ length: 12 }, (_, index) => index + 1),
     daysOfWeek: [0, 6],
@@ -21,6 +29,18 @@ const pricing: ReservationPricing = {
     overnightNightPrice: null,
   },
 };
+
+test("returns the special offer name configured for the date's month", () => {
+  assert.equal(getOfferNameForDate(pricing, "2027-01-15"), "Ano Novo");
+  assert.equal(getOfferNameForDate(pricing, "2027-10-12"), "Dia das Crianças");
+  assert.equal(getOfferNameForDate(pricing, "2027-02-15"), "");
+});
+
+test("returns the special offer color configured for the date's month", () => {
+  assert.equal(getOfferColorForDate(pricing, "2027-01-15"), "#ff0000");
+  assert.equal(getOfferColorForDate(pricing, "2027-10-12"), "#00aa00");
+  assert.equal(getOfferColorForDate(pricing, "2027-02-15"), "#f5c35f");
+});
 
 test("uses the overnight tariff for the first night and Day Use for each extra night", () => {
   assert.equal(calculateReservationPrice(pricing, "DAY_USE", "2026-02-10"), 650);

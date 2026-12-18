@@ -12880,6 +12880,130 @@ body {
 .pricing-exact-dates > p {
   margin: 0;
 }
+.pricing-date-entry {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.pricing-date-entry .field {
+  flex: 0 1 320px;
+}
+.pricing-date-item,
+.pricing-offer-month {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.pricing-date-item summary,
+.pricing-offer-month summary {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 11px;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style-position: inside;
+}
+.pricing-offer-month summary > span:first-of-type {
+  flex: 0 0 120px;
+}
+.pricing-offer-month-name {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.pricing-date-item[open],
+.pricing-offer-month[open] {
+  padding-bottom: 10px;
+}
+.pricing-offer-month-edit {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  padding: 2px 10px 0;
+}
+.pricing-date-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 8px 12px 2px;
+}
+.pricing-date-edit .field {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.pricing-offer-month-edit .field {
+  flex: 1;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.pricing-date-edit input,
+.pricing-offer-month input:not([type="color"]) {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+}
+.pricing-date-edit button {
+  min-width: 78px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--red);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pricing-offer-months {
+  display: grid;
+  gap: 7px;
+}
+.pricing-offer-months > strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+.pricing-offer-month-name {
+  overflow: hidden;
+  color: var(--muted);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pricing-offer-month-example {
+  font-style: italic;
+}
+.pricing-offer-month-color {
+  flex: 0 0 74px !important;
+}
+.pricing-offer-month-color input[type="color"] {
+  width: 52px;
+  height: 36px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.pricing-offer-color-preview {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
+  border-radius: 50%;
+}
 .pricing-add-date {
   min-height: 38px;
   justify-self: start;
@@ -12904,32 +13028,7 @@ body {
   list-style: none;
 }
 .pricing-exact-date-list li {
-  display: flex;
-  min-height: 36px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px 4px 11px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 11px;
-}
-.pricing-exact-date-list button {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.pricing-exact-date-list button:hover {
-  background: var(--red-pale);
-  color: var(--red);
+  min-width: 0;
 }
 .pricing-no-dates {
   color: var(--muted);
@@ -13023,8 +13122,17 @@ body {
   background: rgb(16 31 65 / 96%);
 }
 :root[data-theme="dark"] .pricing-exact-dates .field input,
-:root[data-theme="dark"] .pricing-exact-date-list li {
+:root[data-theme="dark"] .pricing-date-item {
   background: rgb(16 31 65 / 96%);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .pricing-date-item,
+:root[data-theme="dark"] .pricing-offer-month {
+  background: rgb(16 31 65 / 96%);
+}
+:root[data-theme="dark"] .pricing-date-edit input,
+:root[data-theme="dark"] .pricing-offer-month input:not([type="color"]) {
+  background: #101f41;
   color: var(--ink);
 }
 :root[data-theme="dark"] .pricing-weekday-selected {
@@ -13045,6 +13153,19 @@ body {
 @media (max-width: 680px) {
   .pricing-targeting-options {
     grid-template-columns: 1fr;
+  }
+  .pricing-offer-month-edit {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .pricing-offer-month summary > span:first-of-type {
+    flex-basis: 88px;
+  }
+  .pricing-date-edit {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pricing-offer-month-color {
+    flex-basis: auto !important;
   }
   .pricing-settings-launch {
     align-items: stretch;

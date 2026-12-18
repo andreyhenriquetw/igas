@@ -32,8 +32,22 @@ export async function PATCH(request: Request) {
         create: {
           id: 1,
           ...parsed.data.weekend,
+          offerNamesByMonth: parsed.data.offerNamesByMonth ?? Array(12).fill(""),
+          offerColorsByMonth: parsed.data.offerColorsByMonth ?? Array(12).fill("#f5c35f"),
+          specialOfferColor: parsed.data.specialOfferColor ?? "#f5c35f",
         },
-        update: parsed.data.weekend,
+        update: {
+          ...parsed.data.weekend,
+          ...(parsed.data.offerNamesByMonth !== undefined
+            ? { offerNamesByMonth: parsed.data.offerNamesByMonth }
+            : {}),
+          ...(parsed.data.offerColorsByMonth !== undefined
+            ? { offerColorsByMonth: parsed.data.offerColorsByMonth }
+            : {}),
+          ...(parsed.data.specialOfferColor !== undefined
+            ? { specialOfferColor: parsed.data.specialOfferColor }
+            : {}),
+        },
       }),
     ]);
 

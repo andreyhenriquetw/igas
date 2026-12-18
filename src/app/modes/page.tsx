@@ -41,7 +41,8 @@ export default async function ModesPage() {
           ? null
           : Number(weekendRate.overnightNightPrice),
     },
-    specialOfferName: weekendRate.specialOfferName,
+    offerNamesByMonth: weekendRate.offerNamesByMonth,
+    offerColorsByMonth: weekendRate.offerColorsByMonth,
     specialOfferColor: weekendRate.specialOfferColor,
   };
 

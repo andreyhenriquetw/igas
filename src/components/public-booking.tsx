@@ -34,6 +34,8 @@ import { formatCpf, isValidCpf } from "@/lib/cpf";
 import { isDateAvailableForMode } from "@/lib/public-availability";
 import {
   calculateReservationPrice,
+  getOfferColorForDate,
+  getOfferNameForDate,
   isSpecialRateDate,
   type ReservationPricing,
 } from "@/lib/reservation-pricing";
@@ -651,6 +653,9 @@ export function PublicBooking() {
     [modes],
   );
   const pricingDisplayDate = date || calendarMonth;
+  const calendarOfferName = pricing
+    ? getOfferNameForDate(pricing, calendarMonth)
+    : "";
   const applyWeekendRate = Boolean(date);
   const weekendPromotions = (() => {
     if (!pricing || availabilityLoading || availabilityError) return [];
@@ -669,19 +674,15 @@ export function PublicBooking() {
       });
       if (availableDates.length === 0) return null;
 
-      const weekdayNames = configuredPricing.weekend.targetingMode === "SPECIFIC_DATES"
-        ? []
-        : [...new Set(availableDates.map((day) =>
-            new Intl.DateTimeFormat("pt-BR", {
-              weekday: "long",
-              timeZone: "UTC",
-            }).format(new Date(`${day}T12:00:00.000Z`)),
-          ))];
-      const weekdaySummary = configuredPricing.weekend.targetingMode === "SPECIFIC_DATES"
-        ? "Datas específicas"
-        : weekdayNames.length > 1
-          ? `${weekdayNames.slice(0, -1).join(", ")} e ${weekdayNames.at(-1)}`
-          : weekdayNames[0];
+      const weekdayNames = [...new Set(availableDates.map((day) =>
+        new Intl.DateTimeFormat("pt-BR", {
+          weekday: "long",
+          timeZone: "UTC",
+        }).format(new Date(`${day}T12:00:00.000Z`)),
+      ))];
+      const weekdaySummary = weekdayNames.length > 1
+        ? `${weekdayNames.slice(0, -1).join(", ")} e ${weekdayNames.at(-1)}`
+        : weekdayNames[0];
       const visibleDates = availableDates.slice(0, 4).map((day) => day.slice(-2));
       const remainingDates = availableDates.length - visibleDates.length;
       const datesSummary = `${visibleDates.join(", ")}${remainingDates > 0 ? ` e mais ${remainingDates}` : ""}`;
@@ -1433,12 +1434,12 @@ export function PublicBooking() {
                     <div className="client-calendar-promotion-heading">
                       <div className="client-calendar-promotion-title">
                         <span className="client-calendar-promotion-label">OFERTA ESPECIAL</span>
-                        {pricing?.specialOfferName && (
+                        {calendarOfferName && (
                           <strong
                             className="client-calendar-promotion-name"
-                            style={{ color: pricing.specialOfferColor ?? "#f5c35f" }}
+                            style={{ color: pricing ? getOfferColorForDate(pricing, calendarMonth) : "#f5c35f" }}
                           >
-                            {pricing.specialOfferName}
+                            {calendarOfferName}
                           </strong>
                         )}
                       </div>
