@@ -1338,7 +1338,7 @@ export function PublicBooking() {
         <video
           ref={heroVideoRef}
           className="client-hero-mobile-video"
-          src="https://xd90tgazad.ufs.sh/f/r9YwIz1ulNCWAd0UI6eVxMGT8pj6IKUo71Q9gRDubLPiOqcy"
+          src="https://xd90tgazad.ufs.sh/f/r9YwIz1ulNCWcrMNLYNIGy9Jqxt1gbS8UVZ24lBcFDsaAoHn"
           muted
           autoPlay
           loop
