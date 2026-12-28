@@ -186,3 +186,8 @@ export const entryPatchSchema = z
 export const contractInputSchema = z.object({
   contractText: z.string().trim().min(1, "O contrato não pode ficar vazio.").max(20000),
 });
+
+export const bookingMessageTemplatesInputSchema = z.object({
+  welcomeMessage: z.string().trim().min(1, "A mensagem de boas-vindas não pode ficar vazia.").max(4000),
+  thankYouMessage: z.string().trim().min(1, "A mensagem de agradecimento não pode ficar vazia.").max(4000),
+});

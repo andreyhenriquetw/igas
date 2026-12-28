@@ -2,6 +2,7 @@
 
 import { CalendarDays, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { BookingFollowupMessage } from "@/components/booking-followup-message";
 import { hasPaidAtLeastHalf } from "@/lib/payment";
 import {
   formatLocalDateKey,
@@ -75,23 +76,26 @@ export function ReservationDetailsDialog({ entry, error, onClose, children }: Pr
         </div>
 
         {entry.kind === "BOOKING" && (
-          <div className="detail-grid reservation-detail-grid">
-            <div><small>Modalidade</small><strong>{entry.mode?.name ?? "—"}</strong></div>
-            <div><small>Contato</small><strong>{entry.guestContact || "Não informado"}</strong></div>
-            <div><small>CPF</small><strong>{entry.guestCpf || "Não informado"}</strong></div>
-            <div><small>Endereço</small><strong>{entry.guestAddress || "Não informado"}</strong></div>
-            <div><small>Valor total</small><strong>{displayedTotal === null ? "A definir" : money.format(displayedTotal)}</strong></div>
-            {!isPaidInFull && (
-              <div><small>A receber (50%)</small><strong>{displayedTotal === null ? "A definir" : money.format(displayedTotal / 2)}</strong></div>
-            )}
-            <div><small>Valor pago</small><strong>{amountsDefined ? money.format(paid) : "—"}</strong></div>
-            {!isPaidInFull && (
-              <>
-                <div><small>Saldo restante</small><strong>{amountsDefined ? money.format(total - paid) : "—"}</strong></div>
-                <div><small>Pagamento mínimo</small><strong>{minimumPayment}</strong></div>
-              </>
-            )}
-          </div>
+          <>
+            <div className="detail-grid reservation-detail-grid">
+              <div><small>Modalidade</small><strong>{entry.mode?.name ?? "—"}</strong></div>
+              <div><small>Contato</small><strong>{entry.guestContact || "Não informado"}</strong></div>
+              <div><small>CPF</small><strong>{entry.guestCpf || "Não informado"}</strong></div>
+              <div><small>Endereço</small><strong>{entry.guestAddress || "Não informado"}</strong></div>
+              <div><small>Valor total</small><strong>{displayedTotal === null ? "A definir" : money.format(displayedTotal)}</strong></div>
+              {!isPaidInFull && (
+                <div><small>A receber (50%)</small><strong>{displayedTotal === null ? "A definir" : money.format(displayedTotal / 2)}</strong></div>
+              )}
+              <div><small>Valor pago</small><strong>{amountsDefined ? money.format(paid) : "—"}</strong></div>
+              {!isPaidInFull && (
+                <>
+                  <div><small>Saldo restante</small><strong>{amountsDefined ? money.format(total - paid) : "—"}</strong></div>
+                  <div><small>Pagamento mínimo</small><strong>{minimumPayment}</strong></div>
+                </>
+              )}
+            </div>
+            {entry.status !== "CANCELLED" && <BookingFollowupMessage entry={entry} />}
+          </>
         )}
 
         {entry.notes && (

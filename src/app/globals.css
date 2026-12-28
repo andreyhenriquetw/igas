@@ -6704,6 +6704,46 @@ a {
 .booking-whatsapp-dialog {
   width: min(100%, 520px);
 }
+.booking-followup-backdrop {
+  z-index: 100;
+}
+.booking-followup-open {
+  margin-top: 16px;
+}
+.booking-followup-error {
+  margin: 8px 0 0;
+  flex-basis: 100%;
+}
+.booking-followup-field {
+  margin-top: 14px;
+}
+.booking-followup-textarea {
+  min-height: 150px;
+  resize: vertical;
+  font: inherit;
+}
+.booking-followup-help {
+  margin: 8px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.booking-followup-help code {
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--paper) 80%, var(--ink));
+}
+.booking-followup-preview {
+  margin-top: 14px;
+}
+.booking-followup-preview > strong {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 13px;
+}
+.booking-followup-actions {
+  flex-wrap: wrap;
+}
 .booking-whatsapp-description {
   margin: 0 0 14px;
   color: var(--muted);

@@ -85,6 +85,15 @@ model ContractTemplate {
   @@map("ContractTemplate")
 }
 
+model BookingMessageTemplate {
+  id              Int      @id @default(1)
+  welcomeMessage  String   @db.Text
+  thankYouMessage String   @db.Text
+  updatedAt       DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@map("BookingMessageTemplate")
+}
+
 model CalendarEntry {
   id                          String               @id @default(cuid())
   kind                        EntryKind            @default(BOOKING)
