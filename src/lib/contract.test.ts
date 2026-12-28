@@ -104,13 +104,18 @@ test("destaca em negrito a capacidade e o rótulo de observação no PDF", () =>
 });
 
 test("personaliza o contrato salvo com o nome e CPF de cada locador", () => {
-  const josielContract = buildContractText(entry, contractLandlords[1]);
+  const savedContract = buildContractText(entry).replace(
+    "É expressamente proibida a 5ª pessoa em qualquer quarto",
+    "Cláusula personalizada para Holdernes Carvalho Serrão",
+  );
+  const josielContract = personalizeContractText(savedContract, entry, contractLandlords[1]);
   const pdf = createContractPdf(josielContract, "João da Silva", undefined, contractLandlords[1]);
   const output = pdf.output();
 
   assert.match(josielContract, /LOCADOR: Josiel Barreto de Lima Júnior, CPF: 707\.603\.812-91/);
   assert.match(josielContract, /Josiel Barreto de Lima Júnior\tJOÃO DA SILVA/);
   assert.match(josielContract, /CPF: 707\.603\.812-91\tCPF: 529\.982\.247-25/);
+  assert.match(josielContract, /Cláusula personalizada para Josiel Barreto de Lima Júnior/);
   assert.doesNotMatch(josielContract, /Holdernes Carvalho Serrão|020\.894\.192-45/);
   assert.match(output, /Josiel Barreto de Lima Júnior/);
   assert.match(output, /707\.603\.812-91/);

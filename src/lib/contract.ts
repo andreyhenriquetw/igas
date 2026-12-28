@@ -207,7 +207,13 @@ export function personalizeContractText(
     (text, [placeholder, value]) => text.replaceAll(placeholder, value),
     contractText,
   );
-  return personalizedText.replace(/^Santarém\/PA,[^\r\n]*/gm, signatureDate(generatedAt));
+  const landlordPersonalizedText = contractLandlords.reduce(
+    (text, knownLandlord) => text
+      .replaceAll(knownLandlord.name, landlord.name)
+      .replaceAll(knownLandlord.cpf, landlord.cpf),
+    personalizedText,
+  );
+  return landlordPersonalizedText.replace(/^Santarém\/PA,[^\r\n]*/gm, signatureDate(generatedAt));
 }
 
 export function createContractPdf(
