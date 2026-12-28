@@ -94,7 +94,12 @@ export function ReservationDetailsDialog({ entry, error, onClose, children }: Pr
                 </>
               )}
             </div>
-            {entry.status !== "CANCELLED" && <BookingFollowupMessage entry={entry} />}
+            {entry.status !== "CANCELLED" && (
+              <div className="booking-followup-buttons">
+                <BookingFollowupMessage entry={entry} action="welcome" />
+                <BookingFollowupMessage entry={entry} action="thank_you" />
+              </div>
+            )}
           </>
         )}
 

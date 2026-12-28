@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   buildBookingFollowupMessage,
   defaultBookingMessageTemplates,
-  getBookingFollowupAction,
   getBookingFollowupTemplate,
   updateBookingFollowupTemplate,
 } from "./booking-followup-message";
@@ -44,15 +43,6 @@ const entry: CalendarEntryDto = {
     active: true,
   },
 };
-
-test("chooses welcome until the reservation ends and thank-you after it ends", () => {
-  const now = new Date("2026-12-28T15:00:00.000Z");
-  assert.equal(getBookingFollowupAction(entry, now), "welcome");
-  assert.equal(
-    getBookingFollowupAction({ ...entry, endsAt: "2026-12-28T14:59:00.000Z" }, now),
-    "thank_you",
-  );
-});
 
 test("fills guest, greeting, date, and time in an editable welcome template", () => {
   const message = buildBookingFollowupMessage(

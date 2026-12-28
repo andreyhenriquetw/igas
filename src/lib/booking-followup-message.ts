@@ -15,13 +15,6 @@ export const defaultBookingMessageTemplates: BookingMessageTemplates = {
     "Olá, {{nome}}! Obrigado por esses dias e por sua estadia no ÍGAS Balneário. Será um prazer recebê-lo(a) novamente em uma próxima oportunidade.",
 };
 
-export function getBookingFollowupAction(
-  entry: CalendarEntryDto,
-  now: Date = new Date(),
-): BookingFollowupAction {
-  return new Date(entry.endsAt).getTime() < now.getTime() ? "thank_you" : "welcome";
-}
-
 export function buildBookingFollowupMessage(
   entry: CalendarEntryDto,
   template: string,

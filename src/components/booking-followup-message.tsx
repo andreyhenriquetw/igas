@@ -5,7 +5,6 @@ import { useState } from "react";
 import {
   buildBookingFollowupMessage,
   defaultBookingMessageTemplates,
-  getBookingFollowupAction,
   getBookingFollowupHeading,
   getBookingFollowupTemplate,
   updateBookingFollowupTemplate,
@@ -18,6 +17,7 @@ import { WhatsAppIcon } from "@/components/booking-whatsapp-dialog";
 
 type Props = {
   entry: CalendarEntryDto;
+  action: BookingFollowupAction;
 };
 
 function isBookingMessageTemplates(value: unknown): value is BookingMessageTemplates {
@@ -27,9 +27,8 @@ function isBookingMessageTemplates(value: unknown): value is BookingMessageTempl
     && typeof templates.thankYouMessage === "string";
 }
 
-export function BookingFollowupMessage({ entry }: Props) {
+export function BookingFollowupMessage({ entry, action }: Props) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [action, setAction] = useState<BookingFollowupAction>(() => getBookingFollowupAction(entry));
   const [templates, setTemplates] = useState(defaultBookingMessageTemplates);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(false);
@@ -40,8 +39,6 @@ export function BookingFollowupMessage({ entry }: Props) {
   const phoneNumber = toWhatsAppPhoneNumber(entry.guestContact ?? "");
 
   async function openMessageEditor() {
-    const currentAction = getBookingFollowupAction(entry);
-    setAction(currentAction);
     setLoading(true);
     setError("");
     setSaved(false);
@@ -56,7 +53,7 @@ export function BookingFollowupMessage({ entry }: Props) {
         throw new Error("A resposta dos modelos de mensagem está incompleta.");
       }
       setTemplates(result);
-      setDraft(getBookingFollowupTemplate(result, currentAction));
+      setDraft(getBookingFollowupTemplate(result, action));
       setDialogOpen(true);
     } catch (loadError: unknown) {
       setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar as mensagens.");
@@ -102,7 +99,7 @@ export function BookingFollowupMessage({ entry }: Props) {
   return (
     <>
       <button
-        className="button button-secondary booking-followup-open"
+        className="button button-primary booking-whatsapp-send booking-followup-open"
         type="button"
         disabled={loading}
         onClick={() => void openMessageEditor()}

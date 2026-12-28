@@ -6707,8 +6707,22 @@ a {
 .booking-followup-backdrop {
   z-index: 100;
 }
-.booking-followup-open {
+.booking-followup-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
   margin-top: 16px;
+}
+.booking-followup-open {
+  width: min(100%, 360px);
+  justify-content: flex-start;
+  gap: 9px;
+}
+.booking-followup-open:hover:not(:disabled) {
+  border-color: #1da851;
+  background: #1da851;
+  color: #fff;
 }
 .booking-followup-error {
   margin: 8px 0 0;
